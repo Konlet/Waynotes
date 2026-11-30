@@ -574,6 +574,7 @@ ns.RegisterGuide({
             },
         },
         {
+            sticky = true,
             text = "At the Forgotten Pools, loot [LOOT]Fungal Spores[/].",
             quest = 848,
             when = "objectives",

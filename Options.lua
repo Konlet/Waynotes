@@ -1306,7 +1306,7 @@ local function build(parent)
     y = y - 52
     finishSection(windowSection, y)
 
-    local fadeSection = createSection(parent, "fade", "Fade", true)
+    local fadeSection = createSection(parent, "fade", "Guide visibility", true)
     body = fadeSection.body
     y = -SECTION_PAD
 
@@ -1330,6 +1330,37 @@ local function build(parent)
     placeIn(combatAlpha, body, y)
     y = y - 52
     finishSection(fadeSection, y)
+
+    do -- scoped so these locals do not count toward the function's local cap
+    local damageFadeSection = createSection(parent, "damageFade", "Damage meter visibility", true)
+    body = damageFadeSection.body
+    y = -SECTION_PAD
+
+    local function meterOn()
+        return ns.db and ns.db.showDamageMeter
+    end
+
+    local damageHover = createCheck(body, "Fade unless the cursor is over the damage meter", "Dims the damage meter until you mouse over it. This is separate from the guide's fade.", "damageFadeUnlessHover")
+    placeCheck(damageHover, body, y)
+    y = y - 30
+
+    local damageIdle = createSlider(body, "Idle visibility", "How visible the damage meter is while the cursor is somewhere else.", "damageIdleAlpha", function()
+        return meterOn() and ns.db.damageFadeUnlessHover
+    end)
+    placeIn(damageIdle, body, y)
+    y = y - 52
+
+    local damageCombat = createCheck(body, "Fade while in combat", "Caps the damage meter's visibility while you are in combat. This is separate from the guide's combat fade.", "damageFadeInCombat")
+    placeCheck(damageCombat, body, y)
+    y = y - 30
+
+    local damageCombatAlpha = createSlider(body, "Combat visibility", "Visibility of the damage meter during combat.", "damageCombatAlpha", function()
+        return meterOn() and ns.db.damageFadeInCombat
+    end)
+    placeIn(damageCombatAlpha, body, y)
+    y = y - 52
+    finishSection(damageFadeSection, y)
+    end
 
     local otherSection = createSection(parent, "other", "Other frames", true)
     body = otherSection.body

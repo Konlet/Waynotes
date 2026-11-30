@@ -172,9 +172,20 @@ end
 
 -- Plain numbers are formatted here; secret ones go through the client's own
 -- abbreviator, which accepts them.
-local function formatAmount(value)
+local function formatAmount(value, wholeOnly)
     if plainNumber(value) then
+        if wholeOnly then
+            return string.format("%d", math.floor(value + 0.5))
+        end
         return shortNumber(value)
+    end
+    -- Per-second values arrive with long fractions (147.5, 20.875). Round
+    -- them with the client's secret-safe rounder so they fit their column.
+    if wholeOnly and value ~= nil and C_StringUtil and C_StringUtil.RoundToNearestString then
+        local ok, text = pcall(C_StringUtil.RoundToNearestString, value, 0)
+        if ok and type(text) == "string" then
+            return text
+        end
     end
     if value ~= nil and AbbreviateNumbers then
         local ok, text = pcall(AbbreviateNumbers, value)
@@ -405,6 +416,7 @@ local function layoutRow(row, index)
         applyFont(fs, FONT_SIZE, "OUTLINE")
     end
     row.pct:SetWidth(PCT_W)
+    row.pctShown = nil -- repaint re-applies the percent column layout
     row.dps:SetWidth(DPS_W)
     row.value:SetWidth(VALUE_W)
 end
@@ -544,12 +556,21 @@ local function paintRow(row, source, maxAmount, total, sessionType)
         row.name:SetText("Unknown")
     end
     row.value:SetText(formatAmount(source.totalAmount))
-    row.dps:SetText(formatAmount(source.amountPerSecond))
+    row.dps:SetText(formatAmount(source.amountPerSecond, true))
 
-    if plainNumber(total) and plainNumber(source.totalAmount) and total > 0 then
+    local showPct = plainNumber(total) and plainNumber(source.totalAmount) and total > 0
+    if showPct then
         row.pct:SetText(string.format("%d%%", math.floor(source.totalAmount / total * 100 + 0.5)))
     else
         row.pct:SetText("")
+    end
+    -- Percent needs plain numbers. When it is unavailable, give its column
+    -- back instead of leaving a blank gap.
+    if row.pctShown ~= showPct then
+        row.pctShown = showPct
+        row.pct:SetWidth(showPct and PCT_W or 1)
+        row.dps:ClearAllPoints()
+        row.dps:SetPoint("RIGHT", row.pct, "LEFT", showPct and -4 or 0, 0)
     end
     row:Show()
 end
@@ -810,16 +831,38 @@ local function placePanel()
     end
 end
 
-function ns.SetDamageMeterAlpha(alpha)
-    if not panel or type(alpha) ~= "number" then
+-- The meter has its own visibility settings (idle and combat), separate from
+-- the guide's. `instant` skips the smooth fade.
+local fadeAlpha = 1
+
+local function fadeTarget()
+    local db = ns.db or ns.defaults or EMPTY
+    local target = 1
+    if db.damageFadeUnlessHover and not (panel and panel:IsShown() and panel:IsMouseOver()) then
+        target = db.damageIdleAlpha or 0.4
+    end
+    if db.damageFadeInCombat and UnitAffectingCombat and UnitAffectingCombat("player") then
+        target = math.min(target, db.damageCombatAlpha or 0.3)
+    end
+    return target
+end
+
+function ns.UpdateDamageMeterFade(dt, instant)
+    if not panel then
         return
     end
-    if alpha < 0 then
-        alpha = 0
-    elseif alpha > 1 then
-        alpha = 1
+    local target = fadeTarget()
+    if instant or type(dt) ~= "number" then
+        fadeAlpha = target
+    else
+        fadeAlpha = fadeAlpha + (target - fadeAlpha) * math.min(1, dt * 10)
+        if math.abs(fadeAlpha - target) < 0.01 then
+            fadeAlpha = target
+        end
     end
-    panel:SetAlpha(alpha)
+    if math.abs((panel:GetAlpha() or 1) - fadeAlpha) > 0.005 then
+        panel:SetAlpha(fadeAlpha)
+    end
 end
 
 local function safe(fn, ...)
@@ -931,10 +974,7 @@ function ns.RefreshDamageMeter(force)
     panel:Show()
     safe(drawRows)
 
-    local hostAlpha = host:GetAlpha()
-    if type(hostAlpha) == "number" then
-        panel:SetAlpha(hostAlpha)
-    end
+    ns.UpdateDamageMeterFade(0, true)
 end
 
 -- Keep the meter tied to tracker show/hide.

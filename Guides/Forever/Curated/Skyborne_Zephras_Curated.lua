@@ -60,7 +60,7 @@ ns.RegisterGuide({
             details = {
                 "[ENEMY]Juvenile Vuldren[/] (8)",
             },
-            note = "Spots near 44-47, 26-28 have the highest density.",
+            note = "Density is highest around the pin.",
         },
         {
             text = "Kill [ENEMY]Pesky Cirrusflies[/]. Prioritize the Cirrusflies.",
@@ -72,7 +72,7 @@ ns.RegisterGuide({
             details = {
                 "[ENEMY]Pesky Cirrusfly[/] (8)",
             },
-            note = "Spots near 44-47, 26-28 have the highest density.",
+            note = "Density is highest around the pin.",
         },
         {
             text = "Talk to [FRIENDLY]Elatrell Featherlight[/]. Turn in [QUEST]Infestation Investigation[/]. Accept [QUEST]The Cirrusfly Queen[/].",
@@ -115,7 +115,7 @@ ns.RegisterGuide({
             when = "accepted",
         },
         {
-            text = "Jump off the tower and use [WARN]Walk on Air[/] while falling. Aim for [FRIENDLY]Rorian[/].",
+            text = "Jump off the tower and use [SKILL]Walk on Air[/] while falling. Aim for [FRIENDLY]Rorian[/].",
             map = 2521,
             x = 42.06,
             y = 23.48,
@@ -124,7 +124,7 @@ ns.RegisterGuide({
             details = {
                 "Use Walk on Air while falling",
             },
-            note = "If Walk on Air is on cooldown, skip and finish this later. You can also just jump on the ground and press the button.",
+            note = "If Walk on Air is on cooldown, wait for it to reset. You can also jump on the ground and press the button.",
         },
         {
             text = "Talk to [FRIENDLY]Rorian the Dayseeker[/]. Turn in [QUEST]Harmony in Balance[/]. Accept [QUEST]Elemental Unrest[/]. Accept your class intro quest.",
@@ -241,7 +241,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Use [WARN]Read Ley Line[/] next to the [WARN]Blue Rift[/] on the ground at the Thendal Grove Ley Line.",
+            text = "Use [SKILL]Read Ley Line[/] next to the [PICK]Blue Rift[/] on the ground at the Thendal Grove Ley Line.",
             map = 2521,
             x = 46.41,
             y = 18.21,
@@ -262,7 +262,15 @@ ns.RegisterGuide({
             details = {
                 "Turn in [QUEST]Agitators[/]",
             },
-            note = "If you can, grind to about 300 XP into level 3 before moving on.",
+        },
+        {
+            text = "Kill [ENEMY]Al'Aketh Converts[/] and [ENEMY]Roiling Winds[/] until you are about 300 XP into level 3.",
+            when = "grind",
+            level = 3,
+            xp = 300,
+            map = 2521,
+            x = 47.5,
+            y = 20.5,
         },
         {
             text = "Kill the [ENEMY]Cirrusfly Queen[/]. Click any [PICK]Windstone Clusters[/] you pass.",
@@ -276,7 +284,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Hearth to Thendal Village, or run back if you prefer. Finish any remaining [PICK]Windstone Clusters[/] on the way.",
+            text = "Hearth to Thendal Village.",
             when = "travel",
             map = 2521,
             x = 42.76,
@@ -294,7 +302,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Talk to [FRIENDLY]Dalia the Collector[/]. Turn in [QUEST]Harvesting Windstones[/]. Choose a profession perk if offered.",
+            text = "Talk to [FRIENDLY]Dalia the Collector[/]. Turn in [QUEST]Harvesting Windstones[/]. Choose a profession perk.",
             map = 2521,
             x = 43.37,
             y = 23.99,
@@ -319,7 +327,7 @@ ns.RegisterGuide({
         },
         {
             classes = { "Warrior" },
-            text = "Talk to [FRIENDLY]Blademaster Ren[/]. Turn in [QUEST]The Warrior's Path[/]. Train your new abilities if you can afford them.",
+            text = "Talk to [FRIENDLY]Blademaster Ren[/]. Turn in [QUEST]The Warrior's Path[/]. Train your new abilities.",
             map = 2521,
             x = 43.66,
             y = 24.14,
@@ -360,7 +368,7 @@ ns.RegisterGuide({
         },
         {
             sticky = true,
-            text = "Kill [ENEMY]Scrawny Ursera[/]. Loot [LOOT]Scrawny Ursera Claws[/].",
+            text = "Kill [ENEMY]Scrawny Ursera[/].",
             map = 2521,
             x = 39.5,
             y = 27.0,
@@ -381,7 +389,7 @@ ns.RegisterGuide({
                 "[ENEMY]Ursera Scavenger[/] (8)",
                 "[LOOT]Head of Urs'anah[/] (1)",
             },
-            note = "When both are done you can die to the bears and respawn at the Thendal graveyard (41.1, 22.3). It saves the walk back.",
+            note = "When both are done you can die to the bears and respawn at the Thendal graveyard. It saves the walk back.",
         },
         {
             text = "Talk to [FRIENDLY]Aetheen of the Gales[/]. Turn in [QUEST]Foul Matriarch[/]. Accept [QUEST]The Next Step[/] and [QUEST]The Adventurer[/].",
@@ -424,7 +432,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Use [WARN]Read Ley Line[/] again for the regeneration buff before the boss.",
+            text = "Use [SKILL]Read Ley Line[/] again for the regeneration buff before the boss.",
             map = 2521,
             x = 35.57,
             y = 33.84,
@@ -447,10 +455,21 @@ ns.RegisterGuide({
             y = 30.18,
             quest = 92544,
             when = "complete",
-            note = "Grind to about 1740/2800 XP into level 5 if you are behind. Level 6 lets you train in Shen'dar.",
         },
         {
-            text = "Kill [ENEMY]Galestriders[/] for [LOOT]Strider Meat[/] and [LOOT]Small Eggs[/], and click [PICK]Windstone crystals[/] for restoratives.",
+            text = "Grind mobs around the temple grounds until you are about 1740 XP into level 5.",
+            when = "grind",
+            level = 5,
+            xp = 1740,
+            map = 2521,
+            x = 36.4,
+            y = 32.5,
+            note = "Level 6 lets you train in Shen'dar Village.",
+        },
+        {
+            text = "Travel to Shen'dar Village. Kill [ENEMY]Galestriders[/] on the way and click [PICK]Windstone crystals[/] for restoratives.",
+            when = "travel",
+            arriveYards = 40,
             map = 2521,
             x = 45.67,
             y = 45.51,
@@ -490,7 +509,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Talk to [FRIENDLY]Rathiril Sunlance[/]. Accept [QUEST]The High Order[/] and listen to all of his dialogue. Turn in [QUEST]The High Order[/] and accept [QUEST]A Magical Affront[/].",
+            text = "Talk to [FRIENDLY]Rathiril Sunlance[/]. Listen to all of his dialogue. Turn in [QUEST]The High Order[/]. Accept [QUEST]A Magical Affront[/].",
             map = 2521,
             x = 45.04,
             y = 46.49,
@@ -501,7 +520,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Talk to [FRIENDLY]Coriella Calmbreeze[/]. Speak with the innkeeper and set your Hearthstone to Shen'dar Village.",
+            text = "Talk to [FRIENDLY]Coriella Calmbreeze[/]. Set your Hearthstone to Shen'dar Village.",
             map = 2521,
             x = 43.02,
             y = 43.24,
@@ -634,7 +653,7 @@ ns.RegisterGuide({
         },
         {
             sticky = true,
-            text = "On the way to the bandit cave, kill [ENEMY]Prideclaws[/] for [LOOT]Prideclaw Pelts[/].",
+            text = "Kill [ENEMY]Prideclaws[/] on the way to the bandit cave.",
             map = 2521,
             x = 49.5,
             y = 36.5,
@@ -647,7 +666,7 @@ ns.RegisterGuide({
         },
         {
             sticky = true,
-            text = "Kill [ENEMY]Galestriders[/] for [LOOT]Strider Meat[/] and [LOOT]Small Eggs[/] on the way.",
+            text = "Kill [ENEMY]Galestriders[/] on the way to the bandit cave.",
             map = 2521,
             x = 49.5,
             y = 36.5,
@@ -672,7 +691,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Enter the cave at about 49.5, 34.3. Kill [ENEMY]Highlands Bandits[/].",
+            text = "Enter the cave. Kill [ENEMY]Highlands Bandits[/].",
             map = 2521,
             x = 49.8,
             y = 35.5,
@@ -702,7 +721,7 @@ ns.RegisterGuide({
             when = "objectives",
         },
         {
-            text = "Kill [ENEMY]Windshaper Novice Seers[/]. Use [WARN]Read Ley Line[/] first for the regeneration buff.",
+            text = "Kill [ENEMY]Windshaper Novice Seers[/]. Use [SKILL]Read Ley Line[/] first for the regeneration buff.",
             map = 2521,
             x = 38.7,
             y = 47.4,
@@ -713,7 +732,8 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Jump from the ridge near 36.4, 50.9 and use [WARN]Walk on Air[/] toward the hippogryph nests. Two gryphons patrol the landing area.",
+            text = "Travel to the hippogryph nests. Jump from the ridge and use [SKILL]Walk on Air[/] to glide down. Two gryphons patrol the landing area.",
+            when = "travel",
             map = 2521,
             x = 36.44,
             y = 50.93,
@@ -840,7 +860,7 @@ ns.RegisterGuide({
             details = {
                 "Turn in [QUEST]Falaath Village[/]",
             },
-            note = "You can jump off the ridge near 45.4, 53.5 and use Walk on Air to reach him.",
+            note = "Jump off the ridge above Falaath Village and use Walk on Air to reach him.",
         },
         {
             text = "Click the [PICK]Wardrobe[/] on the second floor. Then return to the city and wait for the roleplay to finish.",
@@ -885,7 +905,7 @@ ns.RegisterGuide({
             details = {
                 "Check in on the Western Watchtower",
             },
-            note = "Fast option: jump from 45.4, 46.8 with Walk on Air, or die near 43.0, 49.9 and use the Western Watch graveyard.",
+            note = "Fast option: jump off the ridge south of Shen'dar Village with Walk on Air, or die on the cliffs near it and use the Western Watch graveyard.",
         },
         {
             text = "Talk to [FRIENDLY]Peacekeeper Vaaniel[/]. Turn in [QUEST]The Western Watch[/]. Accept [QUEST]A Last Request[/].",
@@ -906,27 +926,27 @@ ns.RegisterGuide({
             quest = 93927,
             when = "objectives",
             details = {
-                "Read the [PICK]Bloody Note[/] (42.4, 62.1)",
-                "Click [PICK]Arvensus Shadowsong[/] from afar (41.0, 64.1)",
-                "Click [PICK]Raani Windgazer[/] from afar (41.1, 64.1)",
-                "Climb the tower and kill [ENEMY]Skypriest Aanders[/] (41.1, 64.4)",
+                "Read the [PICK]Bloody Note[/]",
+                "Click [PICK]Arvensus Shadowsong[/] from afar",
+                "Click [PICK]Raani Windgazer[/] from afar",
+                "Climb the tower and kill [ENEMY]Skypriest Aanders[/]",
             },
             note = "Keep one bag slot free.",
         },
         {
             sticky = true,
-            text = "At the Highlands camp, loot [PICK]Supply Caches[/] for [LOOT]Stolen Shen'dar Supplies[/].",
+            text = "At the Highlands camp, click [PICK]Supply Caches[/].",
             map = 2521,
             x = 49.8,
             y = 55.5,
             quest = 92551,
             when = "objectives",
             details = {
-                "[LOOT]Stolen Shen'dar Supplies[/] (10) from [PICK]Supply Caches[/]",
+                "[LOOT]Stolen Shen'dar Supplies[/] (10)",
             },
         },
         {
-            text = "Jump from the tower and use Walk on Air toward 50.3, 57.0 if you like. Kill [ENEMY]Al'Aketh Stormcallers[/] and [ENEMY]Living Lightning[/].",
+            text = "Jump from the tower and use [SKILL]Walk on Air[/] to reach the camp. Kill [ENEMY]Al'Aketh Stormcallers[/] and [ENEMY]Living Lightning[/].",
             map = 2521,
             x = 49.8,
             y = 55.5,
@@ -994,7 +1014,16 @@ ns.RegisterGuide({
                 "Accept [QUEST]To Valanaar[/]",
                 "Accept [QUEST]Deliver the Signet[/]",
             },
-            note = "Level 9 is the target before Valanaar. Grind to about 4400/5400 XP into level 8 if you are behind.",
+        },
+        {
+            text = "Grind mobs south of Shen'dar Village until you are about 4400 XP into level 8.",
+            when = "grind",
+            level = 8,
+            xp = 4400,
+            map = 2521,
+            x = 44.5,
+            y = 52.0,
+            note = "Level 9 is the target before Valanaar.",
         },
     },
 })
@@ -1023,15 +1052,19 @@ ns.RegisterGuide({
             when = "accepted",
         },
         {
-            text = "Go to Valanaar. Optional deathskip: die at the marker, then talk to the [FRIENDLY]Spirit Healer[/].",
+            text = "Travel to Valanaar. Die at the first marker, then talk to the [FRIENDLY]Spirit Healer[/] at the second marker to skip the walk.",
             when = "travel",
             map = 2521,
             x = 49.4,
             y = 58.76,
-            details = {
-                "Die at 49.4, 58.76 (use /sit in combat to die faster)",
+            pins = {
+                { x = 49.4, y = 58.76, note = "Die here" },
+                { x = 54.99, y = 68.14, note = "Spirit Healer" },
             },
-            note = "Spirit Healer is at 54.99, 68.14. Be careful crossing the field on foot.",
+            details = {
+                "Use /sit in combat to die faster",
+            },
+            note = "Be careful crossing the field on foot.",
         },
         {
             text = "Talk to [FRIENDLY]Nyalah Brightfire[/]. Accept [QUEST]Crab Season[/].",
@@ -1094,7 +1127,7 @@ ns.RegisterGuide({
         },
         {
             classes = { "Hunter" },
-            text = "Use the [WARN]Taming Rod[/] on a [ENEMY]Windsong Crawler[/] from max range.",
+            text = "Use the [LOOT]Taming Rod[/] on a [ENEMY]Windsong Crawler[/] from max range.",
             map = 2521,
             x = 52.5,
             y = 73.0,
@@ -1112,10 +1145,13 @@ ns.RegisterGuide({
             y = 72.64,
             quest = 94979,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]Taming the Beast[/]",
+            },
         },
         {
             classes = { "Hunter" },
-            text = "Use the [WARN]Taming Rod[/] on an [ENEMY]Ornery Galestrider[/] from max range.",
+            text = "Use the [LOOT]Taming Rod[/] on an [ENEMY]Ornery Galestrider[/] from max range.",
             map = 2521,
             x = 58.3,
             y = 68.5,
@@ -1133,10 +1169,13 @@ ns.RegisterGuide({
             y = 72.64,
             quest = 94013,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]Taming the Beast[/]",
+            },
         },
         {
             classes = { "Hunter" },
-            text = "Use the [WARN]Taming Rod[/] on a [ENEMY]Vuldren[/] from max range.",
+            text = "Use the [LOOT]Taming Rod[/] on a [ENEMY]Vuldren[/] from max range.",
             map = 2521,
             x = 53.0,
             y = 79.5,
@@ -1154,6 +1193,9 @@ ns.RegisterGuide({
             y = 72.64,
             quest = 94050,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]Taming the Beast[/]",
+            },
         },
         {
             classes = { "Hunter" },
@@ -1172,6 +1214,9 @@ ns.RegisterGuide({
             y = 77.32,
             quest = 93797,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]Speak with Belann[/]",
+            },
         },
         {
             classes = { "Mage" },
@@ -1241,6 +1286,9 @@ ns.RegisterGuide({
             y = 61.61,
             quest = 94638,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]The Great Ursera Spirit[/]",
+            },
         },
         {
             classes = { "Druid" },
@@ -1264,7 +1312,7 @@ ns.RegisterGuide({
             when = "complete",
         },
         {
-            text = "Jump toward Elaadrin's building and cancel Walk on Air midair to land inside. Talk to [FRIENDLY]Elaadrin Evengale[/]. Turn in [QUEST]The Supreme Magister[/].",
+            text = "Jump toward Elaadrin's building and cancel [SKILL]Walk on Air[/] midair to land inside. Talk to [FRIENDLY]Elaadrin Evengale[/]. Turn in [QUEST]The Supreme Magister[/].",
             map = 2521,
             x = 66.63,
             y = 79.94,
@@ -1288,16 +1336,15 @@ ns.RegisterGuide({
             when = "accepted",
         },
         {
-            text = "Jump off the cliff at 67.4, 80.5 to die, then talk to the [FRIENDLY]Spirit Healer[/]. Optionally kill [ENEMY]Skyhoppers[/] on the way.",
+            text = "Jump off the cliff near Elaadrin's building to die, then talk to the [FRIENDLY]Spirit Healer[/].",
+            when = "travel",
             map = 2521,
             x = 67.41,
             y = 80.46,
-            quest = 92727,
-            when = "objectives",
-            details = {
-                "Jump off the cliff",
+            pins = {
+                { x = 67.41, y = 80.46, note = "Jump here" },
+                { x = 54.99, y = 68.14, note = "Spirit Healer" },
             },
-            note = "Spirit Healer is at 54.99, 68.14.",
         },
         {
             text = "Click the [PICK]Bloodstained Satchel[/]. Turn in [QUEST]The Missing Scholar[/]. Accept [QUEST]The Missing Scholar[/].",
@@ -1306,10 +1353,13 @@ ns.RegisterGuide({
             y = 72.15,
             quest = 92849,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]The Missing Scholar[/]",
+            },
             note = "Watch out for the Ornery Galestrider.",
         },
         {
-            text = "Enter the cave and click [FRIENDLY]Fillion Flamebreeze[/]. Carry him to safety at the cave exit (52.1, 69.4).",
+            text = "Enter the cave and click [FRIENDLY]Fillion Flamebreeze[/]. Carry him to safety at the cave exit.",
             map = 2521,
             x = 50.7,
             y = 65.36,
@@ -1328,6 +1378,9 @@ ns.RegisterGuide({
             y = 69.4,
             quest = 92850,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]The Missing Scholar[/]",
+            },
         },
         {
             text = "Re-enter the cave. Kill the [ENEMY]Shriekling Matriarch[/] and loot [LOOT]Shriekling Matriarch's Head[/].",
@@ -1341,7 +1394,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Kill [ENEMY]Windsong Crawlers[/] on your way to the orchard. Loot [LOOT]Windsong Crawler Meat[/].",
+            text = "Kill [ENEMY]Windsong Crawlers[/] on your way to the orchard.",
             map = 2521,
             x = 53.5,
             y = 58.0,
@@ -1353,7 +1406,7 @@ ns.RegisterGuide({
             note = "You can finish this later. Do it now if the crabs are close.",
         },
         {
-            text = "Find [FRIENDLY]Aamelia Windfield[/] at the orchard and talk to her. Turn in [QUEST]Blood Tithe[/].",
+            text = "Talk to [FRIENDLY]Aamelia Windfield[/] at the orchard. Turn in [QUEST]Blood Tithe[/].",
             map = 2521,
             x = 46.71,
             y = 81.94,
@@ -1392,7 +1445,7 @@ ns.RegisterGuide({
         },
         {
             sticky = true,
-            text = "Use the [WARN]Flutterfly Swatter[/] on [ENEMY]Flutterflies[/] and click [PICK]Flutterfly Dust[/].",
+            text = "Use the [LOOT]Flutterfly Swatter[/] on [ENEMY]Flutterflies[/] and click [PICK]Flutterfly Dust[/].",
             map = 2521,
             x = 50.0,
             y = 80.5,
@@ -1404,7 +1457,7 @@ ns.RegisterGuide({
             note = "Mages can Polymorph and Druids can root a Flutterfly, then swat it again for extra dust.",
         },
         {
-            text = "Kill [ENEMY]Ornery Galestriders[/] for [LOOT]Tenderloins[/].",
+            text = "Kill [ENEMY]Ornery Galestriders[/].",
             map = 2521,
             x = 50.0,
             y = 80.5,
@@ -1481,6 +1534,9 @@ ns.RegisterGuide({
             y = 79.94,
             quest = 99260,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]The Missing Scholar[/]",
+            },
         },
         {
             text = "Talk to [FRIENDLY]Elaadrin Evengale[/]. Turn in [QUEST]Fillion's Mission[/]. Accept [QUEST]Catching Wind[/].",
@@ -1489,6 +1545,9 @@ ns.RegisterGuide({
             y = 79.94,
             quest = 92840,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]Fillion's Mission[/]",
+            },
         },
         {
             text = "Kill [ENEMY]Enchanted Skyhoppers[/]. Ignore them while a Tornado speed buff is active.",
@@ -1633,10 +1692,10 @@ ns.RegisterGuide({
             quest = 92643,
             when = "objectives",
             details = {
-                "Find the secluded house (56.1, 60.3)",
-                "Find the Al'Aketh Turncoat (56.05, 58.79)",
+                "Find the secluded house",
+                "Find the Al'Aketh Turncoat",
             },
-            note = "Jump off the cliff near 68.8, 78.4 to die and respawn at the Highlands graveyard if you want a shortcut.",
+            note = "Jump off the cliff near Valanaar to die and respawn at the Highlands graveyard for a shortcut.",
         },
         {
             text = "Talk to the [FRIENDLY]Dead Cultist[/]. Turn in [QUEST]The Turncoat[/]. Accept [QUEST]Unfortunate News[/].",
@@ -1679,7 +1738,7 @@ ns.RegisterGuide({
             when = "complete",
         },
         {
-            text = "Kill [ENEMY]Windsong Crawlers[/] around the lake. Loot [LOOT]Windsong Crawler Meat[/].",
+            text = "Kill [ENEMY]Windsong Crawlers[/] around the lake.",
             map = 2521,
             x = 53.5,
             y = 58.0,
@@ -1704,18 +1763,6 @@ ns.RegisterGuide({
             note = "Go around the mountains or use a Tornado if one is near.",
         },
         {
-            text = "Kill [ENEMY]Shadowgale Shrieklings[/] and loot [LOOT]Shriekling Talons[/] (Shriekling Talons). Take your time, you will pick up more as you work through the forest.",
-            map = 2521,
-            x = 58.0,
-            y = 40.0,
-            quest = 92741,
-            when = "objectives",
-            details = {
-                "[LOOT]Shriekling Talon[/] (8)",
-            },
-            note = "Finish later if you want to move on.",
-        },
-        {
             sticky = true,
             text = "Click [PICK]Zephyrseeds[/] near the trees around the forest camp.",
             map = 2521,
@@ -1738,18 +1785,17 @@ ns.RegisterGuide({
             details = {
                 "[PICK]Abandoned Belongings[/] (8)",
             },
-            note = "Abandoned Belongings is optional if the crates are crowded.",
         },
         {
             sticky = true,
-            text = "Click [PICK]Resaan Nimbuswalker[/] for [LOOT]Resaan's Heirloom[/].",
+            text = "Click [PICK]Resaan Nimbuswalker[/] near the forest camp.",
             map = 2521,
             x = 57.0,
             y = 29.4,
             quest = 94897,
             when = "objectives",
             details = {
-                "Click [PICK]Resaan Nimbuswalker[/] (57.0, 29.4) for [LOOT]Resaan's Heirloom[/]",
+                "[LOOT]Resaan's Heirloom[/] (1)",
             },
         },
         {
@@ -1830,11 +1876,11 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Kill [ENEMY]Shadowgale Shrieklings[/] through the forest for [LOOT]Pristine Shriekling Feathers[/] and [LOOT]Shriekling Talons[/].",
+            text = "Kill [ENEMY]Shadowgale Shrieklings[/] through the forest.",
             map = 2521,
             x = 58.5,
             y = 38.5,
-            quest = 94486,
+            quests = { 94486, 92741 },
             when = "objectives",
             details = {
                 "[LOOT]Pristine Shriekling Feathers[/] (20)",
@@ -1890,9 +1936,9 @@ ns.RegisterGuide({
             when = "objectives",
             details = {
                 "[PICK]Injured Druid[/] (7)",
-                "Find [PICK]Jorel Windsinger[/] (64.5, 34.7)",
+                "Find [PICK]Jorel Windsinger[/]",
             },
-            note = "Druids are scattered around 63.7-66.1, 32-35.",
+            note = "Druids are scattered around the cave.",
         },
         {
             text = "Talk to [FRIENDLY]Vayn Moongaze[/] at the cave entrance. Turn in [QUEST]Mercy Falls on Deaf Ears[/].",
@@ -1972,7 +2018,6 @@ ns.RegisterGuide({
             when = "objectives",
         },
         {
-            sticky = true,
             text = "Recruit [FRIENDLY]Ayessa Dawnsinger[/].",
             map = 2521,
             x = 59.15,
@@ -2048,15 +2093,18 @@ ns.RegisterGuide({
         },
         {
             classes = { "Druid" },
-            text = "Druids: talk to [FRIENDLY]Archmage Ansirem Runeweaver[/] in Dalaran. Accept [QUEST]Child of Nature[/].",
+            text = "Talk to [FRIENDLY]Archmage Ansirem Runeweaver[/] in Dalaran. Accept [QUEST]Child of Nature[/].",
             quest = 94912,
             when = "accepted",
         },
         {
             classes = { "Druid" },
-            text = "Druids: in Stormwind talk to [FRIENDLY]Sheldras Moontree[/]. Turn in [QUEST]Child of Nature[/]. Accept [QUEST]Moonglade[/].",
+            text = "Talk to [FRIENDLY]Sheldras Moontree[/] in Stormwind. Turn in [QUEST]Child of Nature[/]. Accept [QUEST]Moonglade[/].",
             quest = 94914,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]Child of Nature[/]",
+            },
         },
         {
             text = "Go to the Stormwind Keep. Talk to [FRIENDLY]Highlord Bolvar Fordragon[/]. Turn in [QUEST]Welcome to Azeroth[/]. Accept [QUEST]Exploring the Alliance[/].",
@@ -2130,7 +2178,7 @@ ns.RegisterGuide({
             details = {
                 "[ENEMY]Juvenile Vuldren[/] (8)",
             },
-            note = "Spots near 44-47, 26-28 have the highest density.",
+            note = "Density is highest around the pin.",
         },
         {
             text = "Kill [ENEMY]Pesky Cirrusflies[/]. Prioritize the Cirrusflies.",
@@ -2142,14 +2190,18 @@ ns.RegisterGuide({
             details = {
                 "[ENEMY]Pesky Cirrusfly[/] (8)",
             },
-            note = "Spots near 44-47, 26-28 have the highest density.",
+            note = "Density is highest around the pin.",
         },
         {
             classes = { "Shaman" },
-            text = "Shamans: keep killing Vuldren until you are about 480/900 XP into level 2. That puts you at level 3 after the next turn-ins, which the totem quest needs.",
+            text = "Keep killing [ENEMY]Juvenile Vuldren[/] until you are about 480 XP into level 2.",
+            when = "grind",
+            level = 2,
+            xp = 480,
             map = 2521,
             x = 45.3,
             y = 27.0,
+            note = "That puts you at level 3 after the next turn-ins, which the totem quest needs.",
         },
         {
             text = "Talk to [FRIENDLY]Elatrell Featherlight[/]. Turn in [QUEST]Infestation Investigation[/]. Accept [QUEST]The Cirrusfly Queen[/].",
@@ -2192,7 +2244,7 @@ ns.RegisterGuide({
             when = "accepted",
         },
         {
-            text = "Jump off the tower and use [WARN]Walk on Air[/] while falling. Aim for [FRIENDLY]Rorian[/].",
+            text = "Jump off the tower and use [SKILL]Walk on Air[/] while falling. Aim for [FRIENDLY]Rorian[/].",
             map = 2521,
             x = 42.06,
             y = 23.48,
@@ -2201,7 +2253,7 @@ ns.RegisterGuide({
             details = {
                 "Use Walk on Air while falling",
             },
-            note = "If Walk on Air is on cooldown, skip and finish this later. You can also just jump on the ground and press the button.",
+            note = "If Walk on Air is on cooldown, wait for it to reset. You can also jump on the ground and press the button.",
         },
         {
             text = "Talk to [FRIENDLY]Rorian the Dayseeker[/]. Turn in [QUEST]Harmony in Balance[/]. Accept [QUEST]Elemental Unrest[/]. Accept your class intro quest.",
@@ -2213,10 +2265,9 @@ ns.RegisterGuide({
             details = {
                 "Turn in [QUEST]Harmony in Balance[/]",
                 "Accept [QUEST]Elemental Unrest[/]",
-                "Mage: [QUEST]A Student of the Arcane[/] (Alliance)",
                 "Rogue: [QUEST]At Home in the Shadows[/]",
                 "Hunter: [QUEST]The Way of the Hunter[/]",
-                "Shaman: [QUEST]Embracing the Elements[/] (Horde)",
+                "Shaman: [QUEST]Embracing the Elements[/]",
                 "Warrior: [QUEST]The Warrior's Path[/]",
                 "Druid: [QUEST]A Student of Nature[/]",
             },
@@ -2237,10 +2288,6 @@ ns.RegisterGuide({
             y = 23.34,
             quest = 92485,
             when = "complete",
-        },
-        {
-            classes = { "Mage" },
-            text = "Horde Mages: you have no intro quest here. Your trainer is in Shen'dar Village later, so keep questing.",
         },
         {
             classes = { "Shaman" },
@@ -2327,7 +2374,7 @@ ns.RegisterGuide({
         },
         {
             classes = { "Shaman" },
-            text = "Shamans: keep killing [ENEMY]Converts[/] and [ENEMY]Roiling Winds[/] until one drops the [LOOT]Signet of Akir[/].",
+            text = "Kill [ENEMY]Al'Aketh Converts[/] and [ENEMY]Roiling Winds[/] until one drops the [LOOT]Signet of Akir[/].",
             map = 2521,
             x = 47.5,
             y = 20.5,
@@ -2338,7 +2385,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Use [WARN]Skysight[/] next to the [PICK]Elemental Convergence[/].",
+            text = "Use [SKILL]Skysight[/] next to the [PICK]Elemental Convergence[/].",
             map = 2521,
             x = 48.4,
             y = 20.4,
@@ -2359,7 +2406,16 @@ ns.RegisterGuide({
             details = {
                 "Turn in [QUEST]Agitators[/]",
             },
-            note = "Non-Shamans: if you can, grind to about 300 XP into level 3 before moving on.",
+        },
+        {
+            excludeClasses = { "Shaman" },
+            text = "Kill [ENEMY]Al'Aketh Converts[/] and [ENEMY]Roiling Winds[/] until you are about 300 XP into level 3.",
+            when = "grind",
+            level = 3,
+            xp = 300,
+            map = 2521,
+            x = 47.5,
+            y = 20.5,
         },
         {
             excludeClasses = { "Shaman" },
@@ -2374,12 +2430,11 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Hearth to Thendal Village, or run back if you prefer.",
+            text = "Hearth to Thendal Village.",
             when = "travel",
             map = 2521,
             x = 42.76,
             y = 23.65,
-            note = "Shamans: turn in Call of Earth at Boro before leaving for the Queen.",
         },
         {
             classes = { "Shaman" },
@@ -2416,7 +2471,7 @@ ns.RegisterGuide({
             details = {
                 "Turn in [QUEST]Call of Earth[/]",
             },
-            note = "Jump off the mountain near 48.9, 21.5 to die and respawn at the Thendal graveyard, then continue with Windstones.",
+            note = "Jump off the mountain here to die and respawn at the Thendal graveyard, then continue with Windstones.",
         },
         {
             text = "Finish clicking [PICK]Windstone Clusters[/].",
@@ -2430,7 +2485,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Talk to [FRIENDLY]Dalia the Collector[/]. Turn in [QUEST]Harvesting Windstones[/]. Choose a profession perk if offered.",
+            text = "Talk to [FRIENDLY]Dalia the Collector[/]. Turn in [QUEST]Harvesting Windstones[/]. Choose a profession perk.",
             map = 2521,
             x = 43.37,
             y = 23.99,
@@ -2464,7 +2519,7 @@ ns.RegisterGuide({
         },
         {
             classes = { "Warrior" },
-            text = "Talk to [FRIENDLY]Blademaster Ren[/]. Turn in [QUEST]The Warrior's Path[/]. Train your new abilities if you can afford them.",
+            text = "Talk to [FRIENDLY]Blademaster Ren[/]. Turn in [QUEST]The Warrior's Path[/]. Train your new abilities.",
             map = 2521,
             x = 43.66,
             y = 24.14,
@@ -2505,7 +2560,7 @@ ns.RegisterGuide({
         },
         {
             sticky = true,
-            text = "Kill [ENEMY]Scrawny Ursera[/]. Loot [LOOT]Scrawny Ursera Claws[/].",
+            text = "Kill [ENEMY]Scrawny Ursera[/].",
             map = 2521,
             x = 39.5,
             y = 27.0,
@@ -2526,7 +2581,7 @@ ns.RegisterGuide({
                 "[ENEMY]Ursera Scavenger[/] (8)",
                 "[LOOT]Head of Urs'anah[/] (1)",
             },
-            note = "When both are done you can die to the bears and respawn at the Thendal graveyard (41.1, 22.3). It saves the walk back.",
+            note = "When both are done you can die to the bears and respawn at the Thendal graveyard. It saves the walk back.",
         },
         {
             text = "Talk to [FRIENDLY]Aetheen of the Gales[/]. Turn in [QUEST]Foul Matriarch[/]. Accept [QUEST]The Next Step[/] and [QUEST]The Adventurer[/].",
@@ -2569,7 +2624,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Use [WARN]Skysight[/] again for the movement speed buff before the boss.",
+            text = "Use [SKILL]Skysight[/] again for the movement speed buff before the boss.",
             map = 2521,
             x = 35.91,
             y = 33.61,
@@ -2592,10 +2647,21 @@ ns.RegisterGuide({
             y = 30.18,
             quest = 92544,
             when = "complete",
-            note = "Grind to about 1740/2800 XP into level 5 if you are behind. Level 6 lets you train in Shen'dar.",
         },
         {
-            text = "Kill [ENEMY]Galestriders[/] for [LOOT]Strider Meat[/] and [LOOT]Small Eggs[/], and click [PICK]Windstone crystals[/] for restoratives.",
+            text = "Grind mobs around the temple grounds until you are about 1740 XP into level 5.",
+            when = "grind",
+            level = 5,
+            xp = 1740,
+            map = 2521,
+            x = 36.4,
+            y = 32.5,
+            note = "Level 6 lets you train in Shen'dar Village.",
+        },
+        {
+            text = "Travel to Shen'dar Village. Kill [ENEMY]Galestriders[/] on the way and click [PICK]Windstone crystals[/] for restoratives.",
+            when = "travel",
+            arriveYards = 40,
             map = 2521,
             x = 45.67,
             y = 45.51,
@@ -2635,7 +2701,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Talk to [FRIENDLY]Illaya Amberwind[/]. Accept [QUEST]The Windshapers[/] and listen to all of her dialogue. Turn in [QUEST]The Windshapers[/] and accept [QUEST]Meddlesome Mages[/].",
+            text = "Talk to [FRIENDLY]Illaya Amberwind[/]. Listen to all of her dialogue. Turn in [QUEST]The Windshapers[/]. Accept [QUEST]Meddlesome Mages[/].",
             map = 2521,
             x = 43.52,
             y = 44.78,
@@ -2646,7 +2712,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Talk to [FRIENDLY]Coriella Calmbreeze[/]. Speak with the innkeeper and set your Hearthstone to Shen'dar Village.",
+            text = "Talk to [FRIENDLY]Coriella Calmbreeze[/]. Set your Hearthstone to Shen'dar Village.",
             map = 2521,
             x = 43.02,
             y = 43.24,
@@ -2798,7 +2864,7 @@ ns.RegisterGuide({
         },
         {
             sticky = true,
-            text = "On the way to the bandit cave, kill [ENEMY]Prideclaws[/] for [LOOT]Prideclaw Pelts[/].",
+            text = "Kill [ENEMY]Prideclaws[/] on the way to the bandit cave.",
             map = 2521,
             x = 49.5,
             y = 36.5,
@@ -2811,7 +2877,7 @@ ns.RegisterGuide({
         },
         {
             sticky = true,
-            text = "Kill [ENEMY]Galestriders[/] for [LOOT]Strider Meat[/] and [LOOT]Small Eggs[/] on the way.",
+            text = "Kill [ENEMY]Galestriders[/] on the way to the bandit cave.",
             map = 2521,
             x = 49.5,
             y = 36.5,
@@ -2836,7 +2902,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Enter the cave at about 49.5, 34.3. Kill [ENEMY]Highlands Bandits[/].",
+            text = "Enter the cave. Kill [ENEMY]Highlands Bandits[/].",
             map = 2521,
             x = 49.8,
             y = 35.5,
@@ -2866,7 +2932,8 @@ ns.RegisterGuide({
             when = "objectives",
         },
         {
-            text = "Jump from the ridge near 36.4, 50.9 and use [WARN]Walk on Air[/] toward the hippogryph nests. Two gryphons patrol the landing area.",
+            text = "Travel to the hippogryph nests. Jump from the ridge and use [SKILL]Walk on Air[/] to glide down. Two gryphons patrol the landing area.",
+            when = "travel",
             map = 2521,
             x = 36.44,
             y = 50.93,
@@ -2993,7 +3060,7 @@ ns.RegisterGuide({
             details = {
                 "Turn in [QUEST]Falaath Village[/]",
             },
-            note = "You can jump off the ridge near 45.4, 53.5 and use Walk on Air to reach him.",
+            note = "Jump off the ridge above Falaath Village and use Walk on Air to reach him.",
         },
         {
             text = "Click the [PICK]Wardrobe[/] on the second floor. Then return to the city and wait for the roleplay to finish.",
@@ -3038,7 +3105,7 @@ ns.RegisterGuide({
             details = {
                 "Check in on the Western Watchtower",
             },
-            note = "Fast option: jump from 45.4, 46.8 with Walk on Air, or die near 43.0, 49.9 and use the Western Watch graveyard.",
+            note = "Fast option: jump off the ridge south of Shen'dar Village with Walk on Air, or die on the cliffs near it and use the Western Watch graveyard.",
         },
         {
             text = "Talk to [FRIENDLY]Peacekeeper Vaaniel[/]. Turn in [QUEST]The Western Watch[/]. Accept [QUEST]A Last Request[/].",
@@ -3059,27 +3126,27 @@ ns.RegisterGuide({
             quest = 93927,
             when = "objectives",
             details = {
-                "Read the [PICK]Bloody Note[/] (42.4, 62.1)",
-                "Click [PICK]Arvensus Shadowsong[/] from afar (41.0, 64.1)",
-                "Click [PICK]Raani Windgazer[/] from afar (41.1, 64.1)",
-                "Climb the tower and kill [ENEMY]Skypriest Aanders[/] (41.1, 64.4)",
+                "Read the [PICK]Bloody Note[/]",
+                "Click [PICK]Arvensus Shadowsong[/] from afar",
+                "Click [PICK]Raani Windgazer[/] from afar",
+                "Climb the tower and kill [ENEMY]Skypriest Aanders[/]",
             },
             note = "Keep one bag slot free.",
         },
         {
             sticky = true,
-            text = "At the Highlands camp, loot [PICK]Supply Caches[/] for [LOOT]Stolen Shen'dar Supplies[/].",
+            text = "At the Highlands camp, click [PICK]Supply Caches[/].",
             map = 2521,
             x = 49.8,
             y = 55.5,
             quest = 92551,
             when = "objectives",
             details = {
-                "[LOOT]Stolen Shen'dar Supplies[/] (10) from [PICK]Supply Caches[/]",
+                "[LOOT]Stolen Shen'dar Supplies[/] (10)",
             },
         },
         {
-            text = "Jump from the tower and use Walk on Air toward 50.3, 57.0 if you like. Kill [ENEMY]Al'Aketh Stormcallers[/] and [ENEMY]Living Lightning[/].",
+            text = "Jump from the tower and use [SKILL]Walk on Air[/] to reach the camp. Kill [ENEMY]Al'Aketh Stormcallers[/] and [ENEMY]Living Lightning[/].",
             map = 2521,
             x = 49.8,
             y = 55.5,
@@ -3147,7 +3214,16 @@ ns.RegisterGuide({
                 "Accept [QUEST]To Valanaar[/]",
                 "Accept [QUEST]Deliver the Signet[/]",
             },
-            note = "Level 9 is the target before Valanaar. Grind to about 4400/5400 XP into level 8 if you are behind.",
+        },
+        {
+            text = "Grind mobs south of Shen'dar Village until you are about 4400 XP into level 8.",
+            when = "grind",
+            level = 8,
+            xp = 4400,
+            map = 2521,
+            x = 44.5,
+            y = 52.0,
+            note = "Level 9 is the target before Valanaar.",
         },
     },
 })
@@ -3176,15 +3252,19 @@ ns.RegisterGuide({
             when = "accepted",
         },
         {
-            text = "Go to Valanaar. Optional deathskip: die at the marker, then talk to the [FRIENDLY]Spirit Healer[/].",
+            text = "Travel to Valanaar. Die at the first marker, then talk to the [FRIENDLY]Spirit Healer[/] at the second marker to skip the walk.",
             when = "travel",
             map = 2521,
             x = 49.4,
             y = 58.76,
-            details = {
-                "Die at 49.4, 58.76 (use /sit in combat to die faster)",
+            pins = {
+                { x = 49.4, y = 58.76, note = "Die here" },
+                { x = 54.99, y = 68.14, note = "Spirit Healer" },
             },
-            note = "Spirit Healer is at 54.99, 68.14. Be careful crossing the field on foot.",
+            details = {
+                "Use /sit in combat to die faster",
+            },
+            note = "Be careful crossing the field on foot.",
         },
         {
             text = "Talk to [FRIENDLY]Nyalah Brightfire[/]. Accept [QUEST]Crab Season[/].",
@@ -3255,7 +3335,7 @@ ns.RegisterGuide({
         },
         {
             classes = { "Hunter" },
-            text = "Use the [WARN]Taming Rod[/] on a [ENEMY]Windsong Crawler[/] from max range.",
+            text = "Use the [LOOT]Taming Rod[/] on a [ENEMY]Windsong Crawler[/] from max range.",
             map = 2521,
             x = 52.5,
             y = 73.0,
@@ -3273,10 +3353,13 @@ ns.RegisterGuide({
             y = 72.64,
             quest = 94979,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]Taming the Beast[/]",
+            },
         },
         {
             classes = { "Hunter" },
-            text = "Use the [WARN]Taming Rod[/] on an [ENEMY]Ornery Galestrider[/] from max range.",
+            text = "Use the [LOOT]Taming Rod[/] on an [ENEMY]Ornery Galestrider[/] from max range.",
             map = 2521,
             x = 58.3,
             y = 68.5,
@@ -3294,10 +3377,13 @@ ns.RegisterGuide({
             y = 72.64,
             quest = 94013,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]Taming the Beast[/]",
+            },
         },
         {
             classes = { "Hunter" },
-            text = "Use the [WARN]Taming Rod[/] on a [ENEMY]Vuldren[/] from max range.",
+            text = "Use the [LOOT]Taming Rod[/] on a [ENEMY]Vuldren[/] from max range.",
             map = 2521,
             x = 53.0,
             y = 79.5,
@@ -3315,6 +3401,9 @@ ns.RegisterGuide({
             y = 72.64,
             quest = 94050,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]Taming the Beast[/]",
+            },
         },
         {
             classes = { "Hunter" },
@@ -3333,6 +3422,9 @@ ns.RegisterGuide({
             y = 77.32,
             quest = 93797,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]Speak with Belann[/]",
+            },
         },
         {
             classes = { "Mage" },
@@ -3402,6 +3494,9 @@ ns.RegisterGuide({
             y = 61.61,
             quest = 94638,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]The Great Ursera Spirit[/]",
+            },
         },
         {
             classes = { "Druid" },
@@ -3433,7 +3528,7 @@ ns.RegisterGuide({
             when = "accepted",
             details = {
                 "Turn in [QUEST]The Grand Skyseer[/]",
-                "Accept [QUEST]A Grand Adventure[/] (optional, abandon later)",
+                "Accept [QUEST]A Grand Adventure[/]",
                 "Accept [QUEST]The Broken Construct[/]",
             },
         },
@@ -3460,13 +3555,13 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Find [FRIENDLY]Aamelia Windfield[/] in the orchard.",
+            text = "Talk to [FRIENDLY]Aamelia Windfield[/] in the orchard. Turn in [QUEST]Blood Tithe[/].",
             map = 2521,
             x = 46.71,
             y = 81.94,
             quest = 92679,
             when = "complete",
-            note = "Turn in Blood Tithe. She walks between locations during roleplay, and the orchard has stealthed bandits.",
+            note = "She walks between locations during roleplay, and the orchard has stealthed bandits.",
         },
         {
             text = "Talk to [FRIENDLY]Aamelia Windfield[/]. Accept [QUEST]Make Yourself Useful[/], [QUEST]Ornery Ornery Galestriders[/] and [QUEST]Flutterfly Dust[/].",
@@ -3498,7 +3593,7 @@ ns.RegisterGuide({
         },
         {
             sticky = true,
-            text = "Use the [WARN]Flutterfly Swatter[/] on [ENEMY]Flutterflies[/] and click [PICK]Flutterfly Dust[/].",
+            text = "Use the [LOOT]Flutterfly Swatter[/] on [ENEMY]Flutterflies[/] and click [PICK]Flutterfly Dust[/].",
             map = 2521,
             x = 50.0,
             y = 80.5,
@@ -3510,7 +3605,7 @@ ns.RegisterGuide({
             note = "Mages can Polymorph and Druids can root a Flutterfly, then swat it again for extra dust.",
         },
         {
-            text = "Kill [ENEMY]Ornery Galestriders[/] for [LOOT]Tenderloins[/].",
+            text = "Kill [ENEMY]Ornery Galestriders[/].",
             map = 2521,
             x = 50.0,
             y = 80.5,
@@ -3537,7 +3632,9 @@ ns.RegisterGuide({
         },
         {
             classes = { "Shaman" },
-            text = "Shamans: grind to level 10 near the orchard if you are not there yet, then hearth to Valanaar.",
+            text = "Grind mobs near the orchard until you are level 10, then hearth to Valanaar.",
+            when = "grind",
+            level = 10,
             map = 2521,
             x = 50.0,
             y = 80.0,
@@ -3565,7 +3662,7 @@ ns.RegisterGuide({
         },
         {
             classes = { "Shaman" },
-            text = "Jump off the cliff at 50.8, 89.6 to die. Talk to the [FRIENDLY]Spirit Healer[/] at 54.99, 68.14. Then kill [ENEMY]Skypriest Faladiel[/] and loot [LOOT]Faladiel's Heart[/].",
+            text = "Kill [ENEMY]Skypriest Faladiel[/] and loot [LOOT]Faladiel's Heart[/].",
             map = 2521,
             x = 64.38,
             y = 63.59,
@@ -3574,6 +3671,7 @@ ns.RegisterGuide({
             details = {
                 "[LOOT]Faladiel's Heart[/] (1)",
             },
+            note = "Jump off the cliff near Olariaan to die and use the Spirit Healer for a faster trip.",
         },
         {
             classes = { "Shaman" },
@@ -3637,7 +3735,7 @@ ns.RegisterGuide({
             when = "complete",
         },
         {
-            text = "Go to the bandit camp on the mountain. Kill [ENEMY]Bandit Highwaymen[/] for [LOOT]Blood-Stained Bandit Masks[/] and click the [PICK]Construct Parts[/] for the Air Construct Core.",
+            text = "Climb the mountain to the bandit camp. Kill [ENEMY]Bandit Highwaymen[/].",
             map = 2521,
             x = 44.6,
             y = 73.8,
@@ -3645,7 +3743,17 @@ ns.RegisterGuide({
             when = "objectives",
             details = {
                 "[LOOT]Blood-Stained Bandit Mask[/] (7)",
-                "Obtain Air Construct Core from the Bandit Camp (optional)",
+            },
+        },
+        {
+            text = "Click the [PICK]Construct Parts[/] at the bandit camp.",
+            map = 2521,
+            x = 44.6,
+            y = 73.8,
+            quest = 93737,
+            when = "objectives",
+            details = {
+                "Obtain Air Construct Core from the Bandit Camp",
             },
         },
         {
@@ -3687,7 +3795,7 @@ ns.RegisterGuide({
             when = "complete",
         },
         {
-            text = "Kill [ENEMY]Windsong Crawlers[/] around the lake. Loot [LOOT]Windsong Crawler Meat[/]. Optional if crabs are crowded.",
+            text = "Kill [ENEMY]Windsong Crawlers[/] around the lake.",
             map = 2521,
             x = 53.5,
             y = 58.0,
@@ -3745,18 +3853,17 @@ ns.RegisterGuide({
             details = {
                 "[PICK]Abandoned Belongings[/] (8)",
             },
-            note = "Abandoned Belongings is optional if the crates are crowded.",
         },
         {
             sticky = true,
-            text = "Click [PICK]Resaan Nimbuswalker[/] for [LOOT]Resaan's Heirloom[/].",
+            text = "Click [PICK]Resaan Nimbuswalker[/] near the forest camp.",
             map = 2521,
             x = 57.0,
             y = 29.4,
             quest = 94897,
             when = "objectives",
             details = {
-                "Click [PICK]Resaan Nimbuswalker[/] (57.0, 29.4) for [LOOT]Resaan's Heirloom[/]",
+                "[LOOT]Resaan's Heirloom[/] (1)",
             },
         },
         {
@@ -3800,7 +3907,6 @@ ns.RegisterGuide({
             details = {
                 "[LOOT]Al'Aketh Cultist's Ear[/] (10)",
             },
-            note = "Mercy Falls on Deaf Ears is optional for Horde.",
         },
         {
             text = "Kill [ENEMY]Al'Aketh Footsoldiers[/] and [ENEMY]Al'Aketh Stormchasers[/].",
@@ -3826,7 +3932,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Kill [ENEMY]Shadowgale Shrieklings[/] through the forest for [LOOT]Pristine Shriekling Feathers[/].",
+            text = "Kill [ENEMY]Shadowgale Shrieklings[/] through the forest.",
             map = 2521,
             x = 58.5,
             y = 38.5,
@@ -3885,9 +3991,9 @@ ns.RegisterGuide({
             when = "objectives",
             details = {
                 "[PICK]Injured Druid[/] (7)",
-                "Find [PICK]Jorel Windsinger[/] (64.5, 34.7)",
+                "Find [PICK]Jorel Windsinger[/]",
             },
-            note = "Druids are scattered around 63.7-66.1, 32-35.",
+            note = "Druids are scattered around the cave.",
         },
         {
             text = "Talk to [FRIENDLY]Vayn Moongaze[/] at the cave entrance. Turn in [QUEST]Mercy Falls on Deaf Ears[/].",
@@ -3942,6 +4048,9 @@ ns.RegisterGuide({
             y = 72.99,
             quest = 93738,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]The Broken Construct[/]",
+            },
         },
         {
             text = "Talk to [FRIENDLY]Ayessa Dawnsinger[/]. Turn in [QUEST]The Broken Construct[/] and [QUEST]A Grand Adventure[/].",
@@ -3952,15 +4061,20 @@ ns.RegisterGuide({
             when = "complete",
         },
         {
-            text = "Take the airship at the Valanaar tower to Mulgore.",
+            text = "Travel to the airship dock at the Valanaar tower.",
+            when = "travel",
             map = 2521,
             x = 57.92,
             y = 80.78,
+        },
+        {
+            text = "Travel to Mulgore. Take the airship from the Valanaar tower.",
+            when = "travel",
             note = "Wait for the airship. Vendor, repair and cook while you wait.",
         },
         {
             classes = { "Druid" },
-            text = "Druids: talk to [FRIENDLY]Muln Earthfury[/] in Mulgore. Accept [QUEST]Child of Nature[/].",
+            text = "Talk to [FRIENDLY]Muln Earthfury[/] in Mulgore. Accept [QUEST]Child of Nature[/].",
             quest = 94911,
             when = "accepted",
         },
@@ -3970,13 +4084,17 @@ ns.RegisterGuide({
             when = "accepted",
         },
         {
-            text = "Jump off the cliff to die. Talk to the [FRIENDLY]Spirit Healer[/] in Thunder Bluff.",
+            text = "Travel to Thunder Bluff. Jump off the cliff to die, then talk to the [FRIENDLY]Spirit Healer[/].",
+            when = "travel",
         },
         {
             classes = { "Druid" },
-            text = "Druids: talk to [FRIENDLY]Turak Runetotem[/] in Thunder Bluff. Turn in [QUEST]Child of Nature[/]. Accept [QUEST]Moonglade[/].",
+            text = "Talk to [FRIENDLY]Turak Runetotem[/] in Thunder Bluff. Turn in [QUEST]Child of Nature[/]. Accept [QUEST]Moonglade[/].",
             quest = 94913,
             when = "accepted",
+            details = {
+                "Turn in [QUEST]Child of Nature[/]",
+            },
         },
         {
             text = "Fly to Orgrimmar from Thunder Bluff. Talk to [FRIENDLY]Thrall[/]. Turn in [QUEST]Welcome to Azeroth[/]. Accept [QUEST]Journey to the Crossroads[/].",
@@ -3989,10 +4107,9 @@ ns.RegisterGuide({
             note = "Set your Hearthstone to Orgrimmar.",
         },
         {
-            text = "Talk to [FRIENDLY]Zor Lonetree[/]. Accept [QUEST]The Spirits of Stonetalon[/].",
+            text = "[WARN]Optional:[/] Talk to [FRIENDLY]Zor Lonetree[/]. Accept [QUEST]The Spirits of Stonetalon[/].",
             quest = 1061,
             when = "accepted",
-            note = "Optional breadcrumb.",
         },
         {
             text = "The Skyborne isle is done. Horde non-Hunters continue to Silverpine Forest. Hunters go to The Barrens. Open the next Horde guide for your level.",
