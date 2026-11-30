@@ -3239,6 +3239,10 @@ function ns.GuideEnsure()
     if activeGuide() then
         return false
     end
+    -- The player picked "No guide" on purpose. Stay empty until they choose one.
+    if charDB().noGuide then
+        return false
+    end
     local guide
     local level = playerLevel()
     local usedStarter = false
@@ -3294,6 +3298,7 @@ function ns.GuideSelect(id)
     ns.__questUserMoved = true
     local db = charDB()
     db.guide = guide.id
+    db.noGuide = nil
     local entry = progress(guide.id)
     if entry.step > #guide.steps then
         entry.step = #guide.steps
@@ -3306,6 +3311,25 @@ function ns.GuideSelect(id)
         return
     end
     say(guide.name .. ", step " .. progress(guide.id).step .. ".")
+end
+
+-- Drops the active guide on purpose. noGuide keeps GuideEnsure from picking
+-- one again on login or zone change until the player chooses a guide.
+function ns.GuideClear()
+    reviewKey = nil
+    guideHold.autoProgress = false
+    declinedOffStep = {}
+    clearOffStepOffer()
+    if StaticPopup_Hide then
+        StaticPopup_Hide("WaynotesLevelGuide")
+    end
+    -- Keeps catch-up from rewinding to the guide we just dropped.
+    ns.__questUserMoved = true
+    local db = charDB()
+    db.guide = nil
+    db.noGuide = true
+    refresh()
+    partySyncBroadcast()
 end
 
 function ns.GuideCanStep(direction)
@@ -4607,20 +4631,8 @@ function ns.GuideObjectives()
     lastSyncNeedsBag = false
     local guide = activeGuide()
     if not guide then
-        return {
-            {
-                number = 0,
-                headline = "No guide selected",
-                details = {
-                    "Right-click the tracker to choose a guide.",
-                    "Add guides as Lua files in the Guides folder. /waynotes guides lists them.",
-                },
-                actions = {},
-                names = {},
-                quests = {},
-                stepQuests = {},
-            },
-        }
+        -- No placeholder step. The tracker collapses and the damage meter stays.
+        return {}
     end
     -- Advance past finished accepts/objectives and incomplete stickies before
     -- choosing what to show. Otherwise a done accept stays primary and the
@@ -5463,6 +5475,15 @@ local function acquireRow(index)
             end
             return
         end
+        if self.action == "noGuide" then
+            if menu then
+                menu:Hide()
+            end
+            if ns.GuideClear then
+                ns.GuideClear()
+            end
+            return
+        end
         if self.action == "toggleGroup" and self.groupName then
             toggleGuideMenuGroup(self.groupName)
             if presentMenu then
@@ -6063,6 +6084,30 @@ presentMenu = function(keepScroll)
         end
         finishMenu()
         return
+    end
+
+    -- Top of the guide list: drops the active guide so none is loaded.
+    do
+        local noneActive = not (ns.GuideId and ns.GuideId())
+        index = index + 1
+        local row = acquireRow(index)
+        resetRow(row)
+        row.action = "noGuide"
+        row:EnableMouse(true)
+        row.meta:Hide()
+        layoutLabel(row, 14, false)
+        row.label:SetText("No guide")
+        row.tipTitle = "No guide"
+        row.tipDetail = "Clears the current guide. Pick one from the list to start another."
+        if noneActive then
+            paintMenuLabel(row.label, accentR, accentG, accentB)
+            setRowMark(row, "current")
+            setRowWash(row, "current")
+        else
+            paintMenuLabel(row.label, textR, textG, textB)
+        end
+        place(row, MENU_ROW.guide)
+        addSeparator()
     end
 
     if #list == 0 then

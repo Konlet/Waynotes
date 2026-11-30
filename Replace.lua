@@ -1705,7 +1705,7 @@ do
             end
         end
 
-        local showUI = tracker:IsShown() and ns.db and ns.db.showFlightTimer ~= false and state.flying
+        local showUI = not State.guideCollapsed and tracker:IsShown() and ns.db and ns.db.showFlightTimer ~= false and state.flying
         if not showUI then
             if State.flight.chrome > 0 then
                 showStrip(false)
@@ -2000,6 +2000,12 @@ do
     end)
 
     function updateFlyRecStrip()
+        if State.guideCollapsed then
+            if strip:IsShown() or (State.flyRec.chrome or 0) > 0 then
+                showFlyRec(false)
+            end
+            return
+        end
         local enabled = ns.db and ns.db.showFlightRecommend ~= false
         local onTaxi = UnitOnTaxi and UnitOnTaxi("player")
         local flying = (State.flight.chrome or 0) > 0 or onTaxi
@@ -2298,6 +2304,12 @@ do
     end)
 
     function updateHearthRecStrip()
+        if State.guideCollapsed then
+            if strip:IsShown() or (State.hearthRec.chrome or 0) > 0 then
+                showHearthRec(false)
+            end
+            return
+        end
         local onTaxi = UnitOnTaxi and UnitOnTaxi("player")
         local flying = (State.flight.chrome or 0) > 0 or onTaxi
         local route
@@ -2631,6 +2643,12 @@ do
     end
 
     function updateNavStrip()
+        if State.guideCollapsed then
+            if strip:IsShown() or (State.nav.chrome or 0) > 0 then
+                showNav(false)
+            end
+            return
+        end
         local dest = ns.NavTarget and ns.NavTarget()
         local showUI = tracker:IsShown() and dest ~= nil
         if not showUI then
@@ -2720,6 +2738,22 @@ do
     notice:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
     notice:RegisterForClicks("LeftButtonUp")
     notice:EnableMouse(true)
+
+    -- Dark outline: the same glyph drawn once for every offset within
+    -- OUTLINE_PX pixels, on a layer under the tinted icon. Follows the shape,
+    -- so the notice reads on light and dark backgrounds alike.
+    local OUTLINE_PX = 2
+    for dx = -OUTLINE_PX, OUTLINE_PX do
+        for dy = -OUTLINE_PX, OUTLINE_PX do
+            if dx ~= 0 or dy ~= 0 then
+                local edge = notice:CreateTexture(nil, "BACKGROUND")
+                edge:SetTexture(UI.GPS_NOTICE)
+                edge:SetVertexColor(0, 0, 0, 0.1)
+                edge:SetPoint("TOPLEFT", notice, "TOPLEFT", dx, dy)
+                edge:SetPoint("BOTTOMRIGHT", notice, "BOTTOMRIGHT", dx, dy)
+            end
+        end
+    end
 
     local icon = notice:CreateTexture(nil, "ARTWORK")
     icon:SetAllPoints()
@@ -3112,6 +3146,12 @@ do
     end)
 
     function updateTrainStrip()
+        if State.guideCollapsed then
+            if strip:IsShown() then
+                showTrain(false)
+            end
+            return
+        end
         -- Trainer reminder never needs a mid-fight scan (~10ms What's Training walk).
         if InCombatLockdown and InCombatLockdown() then
             trainPending = true
@@ -3391,6 +3431,12 @@ do
     end)
 
     function updateOffStepStrip()
+        if State.guideCollapsed then
+            if strip:IsShown() then
+                showOffStep(false)
+            end
+            return
+        end
         local enabled = ns.db and ns.db.promptOffStepJump
         local offer = enabled and ns.OffStepJumpOffer and ns.OffStepJumpOffer() or nil
         if offer then
@@ -3682,6 +3728,12 @@ do
     end
 
     local function updateCorpseStrip()
+        if State.guideCollapsed then
+            if strip:IsShown() or (State.corpse.chrome or 0) > 0 then
+                showCorpse(false)
+            end
+            return
+        end
         local enabled = not ns.db or ns.db.showCorpseTracker ~= false
         local dest = enabled and tracker:IsShown() and resolveCorpseDest() or nil
         State.corpse.dest = dest
@@ -3953,6 +4005,12 @@ do
     end
 
     local function updateBookStrip()
+        if State.guideCollapsed then
+            if strip:IsShown() or (State.books.chrome or 0) > 0 then
+                showBook(false)
+            end
+            return
+        end
         local enabled = not ns.db or ns.db.showNearbyBooks ~= false
         local shown = enabled and tracker:IsShown()
         if shown then
@@ -7740,6 +7798,98 @@ local function layout(items, resetScroll)
     return measured
 end
 
+-- No active guide: keep the title bar and drop the step area. A zero-height
+-- frame has no rect, so the damage meter anchored under it would vanish too.
+State.applyGuideCollapse = function()
+    local collapsed = not State.editMode
+        and ns.db
+        and ns.db.standaloneGuide
+        and not (ns.GuideId and ns.GuideId())
+    if not collapsed then
+        if not State.guideCollapsed then
+            return
+        end
+        State.guideCollapsed = false
+        if tracker.SetClipsChildren then
+            tracker:SetClipsChildren(false)
+        end
+        tracker:EnableMouse(true)
+        header:Show()
+        rule:Show()
+        scroller:Show()
+        for _, button in ipairs(stepButtons) do
+            button:Show()
+        end
+        if chrome.jump then
+            chrome.jump:Show()
+        end
+        if chrome.nav then
+            chrome.nav:Show()
+        end
+        if chrome.placeActions then
+            chrome.placeActions()
+        end
+        styleStepButtons()
+        styleTracker()
+        return
+    end
+    State.guideCollapsed = true
+    tracker:SetWidth(readTrackerWidth())
+    tracker:SetHeight(UI.HEADER_BOTTOM + 2)
+    if tracker.SetClipsChildren then
+        tracker:SetClipsChildren(false)
+    end
+    tracker:EnableMouse(true)
+    header:SetText("No guide")
+    header:Show()
+    rule:Hide()
+    scroller:Hide()
+    scrollBar:Hide()
+    empty:Hide()
+    divider:Hide()
+    for index = 1, #State.rows do
+        State.rows[index]:Hide()
+    end
+    for _, button in ipairs(stepButtons) do
+        button:Show()
+    end
+    if chrome.jump then
+        chrome.jump:Show()
+    end
+    if chrome.nav then
+        chrome.nav:Show()
+    end
+    if chrome.placeActions then
+        chrome.placeActions()
+    end
+    styleStepButtons()
+    styleTracker()
+    if State.flight.strip then
+        State.flight.strip:Hide()
+    end
+    if State.flyRec.strip then
+        State.flyRec.strip:Hide()
+    end
+    if State.hearthRec.strip then
+        State.hearthRec.strip:Hide()
+    end
+    if State.nav.strip then
+        State.nav.strip:Hide()
+    end
+    if State.train.strip then
+        State.train.strip:Hide()
+    end
+    if State.offStep.strip then
+        State.offStep.strip:Hide()
+    end
+    if State.corpse.strip then
+        State.corpse.strip:Hide()
+    end
+    if State.books.strip then
+        State.books.strip:Hide()
+    end
+end
+
 local function paintRowColors()
     for index, row in ipairs(State.rows) do
         if row:IsShown() and row.badge then
@@ -8406,6 +8556,9 @@ State.refreshTracker = function(force)
         if State.syncStepMapPins and (force or contentChanged) then
             State.syncStepMapPins(items)
         end
+        if State.applyGuideCollapse then
+            State.applyGuideCollapse()
+        end
         -- Step list only needs a pulse when the active step actually moved.
         if force and ns.RefreshStepList then
             ns.RefreshStepList(true)
@@ -8447,6 +8600,9 @@ State.refreshTracker = function(force)
     end
     if State.syncStepMapPins and (force or contentChanged) then
         State.syncStepMapPins(items)
+    end
+    if State.applyGuideCollapse then
+        State.applyGuideCollapse()
     end
     -- Paint cached fly/hearth-rec only; BestPath runs on step load / zone change.
     if updateFlyRecStrip then

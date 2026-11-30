@@ -416,9 +416,10 @@ local function enterEditMode(tracker)
             tracker:SetScale(ns.db.trackerScale or 1.2)
         end
         tracker:Show()
-        if ns.RefreshTracker then
-            ns.RefreshTracker(true)
-        end
+    end
+    -- Open the collapsed guide so it can be moved, then draw the selection.
+    if ns.RefreshTracker then
+        ns.RefreshTracker(true)
     end
     showSelection()
 end
@@ -437,6 +438,9 @@ local function exitEditMode()
     local rxp = _G.RXPFrame
     local shouldShow = ns.db and tracker and (ns.db.standaloneGuide or (ns.db.replaceGuide and rxp)) and not ns.db.hideTracker
     if shouldShow and tracker:IsShown() then
+        if ns.RefreshTracker then
+            ns.RefreshTracker(true)
+        end
         return
     end
     if ns.SyncReplacement then

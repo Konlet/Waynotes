@@ -101,6 +101,10 @@ ns.defaults = {
     damageMeterRowHeight = 18,
     damageMeterFontSize = 12,
     damageMeterGroupOnly = true,
+    damageFadeUnlessHover = false,
+    damageIdleAlpha = 0.4,
+    damageFadeInCombat = false,
+    damageCombatAlpha = 0.3,
     showFlightTimer = true,
     showFlightRecommend = true,
     flightRecommendMinYards = 500,
@@ -780,12 +784,20 @@ function ns.FinishTooltip(maxWidth)
         textWidth = 80
     end
     local count = tip.NumLines and tip:NumLines() or 0
-    local changed = tip:GetWidth() > maxWidth + 2
+    local isSecret = issecretvalue or function()
+        return false
+    end
+    local tipWidth = tip:GetWidth()
+    local changed = false
+    if type(tipWidth) == "number" and not isSecret(tipWidth) then
+        changed = tipWidth > maxWidth + 2
+    end
     for i = 1, count do
         local left = _G["GameTooltipTextLeft" .. i]
         if left and left:IsShown() then
             local stringWidth = left:GetStringWidth() or 0
-            if changed or stringWidth > textWidth + 1 then
+            local widthKnown = type(stringWidth) == "number" and not isSecret(stringWidth)
+            if changed or (widthKnown and stringWidth > textWidth + 1) then
                 left:SetWidth(textWidth)
                 if left.SetWordWrap then
                     left:SetWordWrap(true)
@@ -831,6 +843,8 @@ local percentKeys = {
     stepListAlpha = true,
     idleAlpha = true,
     combatAlpha = true,
+    damageIdleAlpha = true,
+    damageCombatAlpha = true,
     arrowAlpha = true,
     activeItemAlpha = true,
     targetAlpha = true,
@@ -842,6 +856,8 @@ local boolKeys = {
     textOutline = true,
     fadeUnlessHover = true,
     fadeInCombat = true,
+    damageFadeUnlessHover = true,
+    damageFadeInCombat = true,
     replaceGuide = true,
     simpleMode = true,
     trackerFitHeight = true,
@@ -1257,6 +1273,10 @@ ns.visualKeys = {
     "idleAlpha",
     "fadeInCombat",
     "combatAlpha",
+    "damageFadeUnlessHover",
+    "damageIdleAlpha",
+    "damageFadeInCombat",
+    "damageCombatAlpha",
     "arrowAlpha",
     "activeItemAlpha",
     "targetAlpha",
@@ -1715,10 +1735,6 @@ function ns.MouseOverGuide()
     if overFrame(_G.WaynotesStepList) then
         return true
     end
-    if overFrame(_G.WaynotesDamageMeter) then
-        return true
-    end
-
     -- While the Waynotes tracker replaces RXP, ignore concealed RXP chrome.
     if ns.ReplacingGuide() or (ns.db and ns.db.standaloneGuide) then
         return false
@@ -1891,9 +1907,9 @@ function ns.Apply()
         if fadeFrame == _G.WaynotesTracker and ns.SetStepListAlpha then
             ns.SetStepListAlpha(fadeCurrent)
         end
-        if fadeFrame == _G.WaynotesTracker and ns.SetDamageMeterAlpha then
-            ns.SetDamageMeterAlpha(fadeCurrent)
-        end
+    end
+    if ns.UpdateDamageMeterFade then
+        ns.UpdateDamageMeterFade(0, true)
     end
 end
 
@@ -1925,6 +1941,10 @@ local function safe(fn)
 end
 
 local function updateFade(dt)
+    -- The damage meter fades on its own settings, apart from the guide.
+    if ns.UpdateDamageMeterFade then
+        ns.UpdateDamageMeterFade(dt)
+    end
     local frame = guideFadeFrame()
     if not frame then
         return
@@ -1944,9 +1964,6 @@ local function updateFade(dt)
     end
     if frame == _G.WaynotesTracker and ns.SetStepListAlpha then
         ns.SetStepListAlpha(fadeCurrent)
-    end
-    if frame == _G.WaynotesTracker and ns.SetDamageMeterAlpha then
-        ns.SetDamageMeterAlpha(fadeCurrent)
     end
 end
 
