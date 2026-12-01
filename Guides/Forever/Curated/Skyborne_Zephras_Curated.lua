@@ -587,6 +587,8 @@ ns.RegisterGuide({
         {
             classes = { "Warrior" },
             text = "Train your level 6 abilities from [FRIENDLY]Corsan Earthrazer[/].",
+            when = "train",
+            level = 6,
             map = 2521,
             x = 44.95,
             y = 45.1,
@@ -594,6 +596,8 @@ ns.RegisterGuide({
         {
             classes = { "Hunter" },
             text = "Train your level 6 abilities from [FRIENDLY]Elayaa Easewind[/].",
+            when = "train",
+            level = 6,
             map = 2521,
             x = 45.26,
             y = 44.24,
@@ -601,6 +605,8 @@ ns.RegisterGuide({
         {
             classes = { "Druid" },
             text = "Train your level 6 abilities from [FRIENDLY]Naeluna Swiftmend[/].",
+            when = "train",
+            level = 6,
             map = 2521,
             x = 45.15,
             y = 44.22,
@@ -608,6 +614,8 @@ ns.RegisterGuide({
         {
             classes = { "Rogue" },
             text = "Train your level 6 abilities from [FRIENDLY]Miriaan Mistblade[/].",
+            when = "train",
+            level = 6,
             map = 2521,
             x = 43.16,
             y = 43.26,
@@ -615,6 +623,8 @@ ns.RegisterGuide({
         {
             classes = { "Mage" },
             text = "Train your level 6 abilities from [FRIENDLY]Dorii Brightwhisper[/] or [FRIENDLY]Shenaan Spellwind[/].",
+            when = "train",
+            level = 6,
             map = 2521,
             x = 45.1,
             y = 45.87,
@@ -2712,12 +2722,28 @@ ns.RegisterGuide({
             },
         },
         {
+            text = "Talk to [FRIENDLY]Illaya Amberwind[/].",
+            map = 2521,
+            x = 43.52,
+            y = 44.78,
+            quest = 92514,
+            objective = 1,
+            when = "objectives",
+            details = {
+                "Speak with [FRIENDLY]Illaya Amberwind[/]",
+            },
+        },
+        {
             text = "Talk to [FRIENDLY]Coriella Calmbreeze[/]. Set your Hearthstone to Shen'dar Village.",
             map = 2521,
             x = 43.02,
             y = 43.24,
             quest = 92514,
+            objective = 2,
             when = "objectives",
+            details = {
+                "Speak with the Innkeeper",
+            },
         },
         {
             text = "Talk to [FRIENDLY]Constable Aonda[/]. Turn in [QUEST]Welcome to Shen'dar Village[/]. Accept [QUEST]The Criminal Element[/].",
@@ -2779,6 +2805,8 @@ ns.RegisterGuide({
         {
             classes = { "Warrior" },
             text = "Train your level 6 abilities from [FRIENDLY]Corsan Earthrazer[/].",
+            when = "train",
+            level = 6,
             map = 2521,
             x = 44.95,
             y = 45.1,
@@ -2786,6 +2814,8 @@ ns.RegisterGuide({
         {
             classes = { "Hunter" },
             text = "Train your level 6 abilities from [FRIENDLY]Elayaa Easewind[/].",
+            when = "train",
+            level = 6,
             map = 2521,
             x = 45.26,
             y = 44.24,
@@ -2793,6 +2823,8 @@ ns.RegisterGuide({
         {
             classes = { "Druid" },
             text = "Train your level 6 abilities from [FRIENDLY]Naeluna Swiftmend[/].",
+            when = "train",
+            level = 6,
             map = 2521,
             x = 45.15,
             y = 44.22,
@@ -2800,6 +2832,8 @@ ns.RegisterGuide({
         {
             classes = { "Rogue" },
             text = "Train your level 6 abilities from [FRIENDLY]Miriaan Mistblade[/].",
+            when = "train",
+            level = 6,
             map = 2521,
             x = 43.16,
             y = 43.26,
@@ -2807,6 +2841,8 @@ ns.RegisterGuide({
         {
             classes = { "Mage" },
             text = "Train your level 6 abilities from [FRIENDLY]Dorii Brightwhisper[/] or [FRIENDLY]Shenaan Spellwind[/].",
+            when = "train",
+            level = 6,
             map = 2521,
             x = 45.1,
             y = 45.87,
@@ -2814,6 +2850,8 @@ ns.RegisterGuide({
         {
             classes = { "Shaman" },
             text = "Train your level 6 abilities from [FRIENDLY]Aarnor Galestrike[/].",
+            when = "train",
+            level = 6,
             map = 2521,
             x = 43.45,
             y = 44.87,

@@ -82,9 +82,9 @@ ns.RegisterGuide({
 | `text` | string | The headline the player reads. Required in practice. See section 7 for wording rules. |
 | `quest` | number | One quest id that gates this step. |
 | `quests` | list of numbers | Several quest ids that gate this step together. Use instead of `quest` when a step accepts or turns in more than one quest. |
-| `when` | string | How the step completes. One of `"accepted"`, `"complete"`, `"objectives"`, `"travel"`, `"grind"`. See section 4. |
+| `when` | string | How the step completes. One of `"accepted"`, `"complete"`, `"objectives"`, `"travel"`, `"grind"`, `"train"`. See section 4. |
 | `objective` | number | 1-based quest log objective index. With `when = "objectives"`, the step completes once only that objective is done. |
-| `level` | number | Target character level for `when = "grind"`. |
+| `level` | number | Target character level for `when = "grind"`. Spell level for `when = "train"`. |
 | `xp` | number | Optional XP into `level` for grind steps. Values in `(0, 1)` are a fraction of the bar (`0.5` = mid-level). Values `>= 1` are absolute XP. |
 | `map`, `x`, `y` | number | Pin. `map` is a UiMap id, `x` and `y` are 0 to 100 map percentages. See section 5. |
 | `pins` | list of tables | Several pins for one step. See section 5. |
@@ -109,7 +109,7 @@ Fields not in this table are ignored by the loader. In particular, do not put `t
 
 ## 4. Step types (the `when` field)
 
-Pick the step type from what actually finishes the step in game. A step that the game can detect must be gated by a quest or travel check, never left manual.
+Pick the step type from what actually finishes the step in game. A step that the game can detect must be gated by a quest, travel, grind, or train check, never left manual.
 
 ### 4.1 `when = "accepted"`
 
@@ -294,9 +294,27 @@ Set `guide` to another guide id. The step completes once every quest step in tha
 },
 ```
 
-### 4.8 Manual step (no `when`, no quest)
+### 4.8 `when = "train"`
 
-Waits for the player to press the next arrow. Use only for actions the game cannot detect: setting a hearthstone, training, buying, or a one-time warning.
+Completes once every learnable class spell at or below `level` is known, including when the player already trained before reaching the step. The check uses What's Training when that addon is installed, and the open class trainer window otherwise. `level` is required. No quest.
+
+```lua
+{
+    classes = { "Warrior" },
+    text = "Train your level 6 abilities from [FRIENDLY]Corsan Earthrazer[/].",
+    when = "train",
+    level = 6,
+    map = 2521,
+    x = 44.95,
+    y = 45.1,
+},
+```
+
+"Train your class abilities" with no level still waits for the next arrow. Do not use `when = "train"` for that.
+
+### 4.9 Manual step (no `when`, no quest)
+
+Waits for the player to press the next arrow. Use only for actions the game cannot detect, such as buying or a one-time warning.
 
 ```lua
 {
@@ -652,6 +670,7 @@ Run through every item. Agents should report any failed item instead of silently
 - [ ] No step is gated on a quest that is only accepted by a later step. The guide cannot advance past such a step on its own.
 - [ ] Zone transitions and "go here" steps use `when = "travel"` with no quest.
 - [ ] Level / XP grind camps use `when = "grind"` with `level` (and `xp` when not a clean ding).
+- [ ] Class training stops use `when = "train"` with `level` set to the spell level.
 - [ ] Manual steps are only for actions the game cannot detect.
 - [ ] Sticky steps are `objectives` steps and sit within about 750 yards of the steps that follow them.
 - [ ] `pins` entries use `note` or `label`, never `text`.

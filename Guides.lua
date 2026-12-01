@@ -376,19 +376,21 @@ local function cleanStep(step)
         end
     end
     copy.quests = quests
-    if step.when == "accepted" or step.when == "complete" or step.when == "objectives" or step.when == "travel" or step.when == "grind" then
+    if step.when == "accepted" or step.when == "complete" or step.when == "objectives" or step.when == "travel" or step.when == "grind" or step.when == "train" then
         copy.when = step.when
     elseif #quests > 0 then
         copy.when = "objectives"
     end
-    if copy.when == "grind" then
+    if copy.when == "grind" or copy.when == "train" then
         local grindLevel = tonumber(step.level)
         if grindLevel and grindLevel >= 1 then
             copy.level = math.floor(grindLevel)
         end
-        local grindXp = tonumber(step.xp)
-        if grindXp and grindXp > 0 then
-            copy.xp = grindXp
+        if copy.when == "grind" then
+            local grindXp = tonumber(step.xp)
+            if grindXp and grindXp > 0 then
+                copy.xp = grindXp
+            end
         end
     end
     if type(step.details) == "table" then
@@ -1829,7 +1831,7 @@ local function isAutoStep(step)
     if isQuestAutoStep(step) then
         return true
     end
-    return step.when == "travel" or step.when == "grind"
+    return step.when == "travel" or step.when == "grind" or step.when == "train"
 end
 
 -- Grind until UnitLevel reaches step.level, optionally with UnitXP into that
@@ -1980,6 +1982,9 @@ local function stepDone(step)
     if step.when == "grind" then
         return grindStepDone(step)
     end
+    if step.when == "train" then
+        return ns.GuideTrainStepDone and ns.GuideTrainStepDone(step) and true or false
+    end
     if not isAutoStep(step) then
         -- Side-guide / next-guide pointer: skip once that guide's content is done.
         if type(step.guide) == "string" and step.guide ~= "" and linkedGuideFinished(step.guide) then
@@ -2081,7 +2086,7 @@ local function catchUpSkipsViaLaterAuto(step)
     if not isAutoStep(step) then
         return true
     end
-    if step.when == "travel" then
+    if step.when == "travel" or step.when == "train" then
         return true
     end
     return isHearthStep(step)
@@ -3572,6 +3577,8 @@ local function detailCovers(longKey, shortKey)
         kill = true,
         killed = true,
         slain = true,
+        defeat = true,
+        defeated = true,
         collect = true,
         collected = true,
         loot = true,
@@ -4964,6 +4971,67 @@ function ns.GuideObjectives()
                 moreSteps = true,
                 moreStepsExpanded = expanded and true or false,
             }
+        end
+    end
+    -- "Finish any remaining X, Y and Z" steps own no objectives of their own, so
+    -- they list every objective of every quest they name. Keep that list to
+    -- what is actually remaining: drop finished lines and lines another listed
+    -- step already shows (its sticky kill/loot step), so nothing repeats.
+    if not (ns.PartySyncFollowing and ns.PartySyncFollowing()) then
+        local function liveCounts(line)
+            local filled, need = objectivePlain(line):match("(%d+)%s*/%s*(%d+)")
+            return tonumber(filled), tonumber(need)
+        end
+        local function stepOf(item)
+            if type(item.stepIndex) ~= "number" then
+                return nil
+            end
+            return guide.steps[item.stepIndex]
+        end
+        local function isRoundup(item)
+            local step = stepOf(item)
+            return step ~= nil
+                and step.when == "objectives"
+                and not step.objective
+                and type(step.quests) == "table"
+                and #step.quests > 1
+                and not (type(step.details) == "table" and #step.details > 0)
+        end
+        for _, item in ipairs(items) do
+            if isRoundup(item) and type(item.details) == "table" then
+                local kept = {}
+                for _, line in ipairs(item.details) do
+                    local filled, need = liveCounts(line)
+                    local drop = false
+                    if filled and need and need > 0 then
+                        if filled >= need then
+                            drop = true
+                        else
+                            local key = detailKey(line)
+                            for _, other in ipairs(items) do
+                                if other ~= item and not other.moreSteps and type(other.details) == "table" and not isRoundup(other) then
+                                    for _, otherLine in ipairs(other.details) do
+                                        if liveCounts(otherLine) then
+                                            local otherKey = detailKey(otherLine)
+                                            if detailCovers(key, otherKey) or detailCovers(otherKey, key) then
+                                                drop = true
+                                                break
+                                            end
+                                        end
+                                    end
+                                end
+                                if drop then
+                                    break
+                                end
+                            end
+                        end
+                    end
+                    if not drop then
+                        kept[#kept + 1] = line
+                    end
+                end
+                item.details = kept
+            end
         end
     end
     -- Host caches visible sticky indexes and kill/loot progress for followers.

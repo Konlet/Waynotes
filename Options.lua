@@ -1169,7 +1169,7 @@ local function build(parent)
     placeCheck(corpseTracker, body, y)
     y = y - 30
 
-    local nearbyBooks = createCheck(body, "Nearby library books", "When an undiscovered library book is within 500 yards, plays a sound and shows a note with distance and a direction arrow at the bottom of the guide. Not triggered while you are flying.", "showNearbyBooks")
+    local nearbyBooks = createCheck(body, "Nearby library books", "When an undiscovered library book is within 300 yards, plays a sound and shows a note with distance and a direction arrow at the bottom of the guide. Not triggered while you are flying.", "showNearbyBooks")
     placeCheck(nearbyBooks, body, y)
     y = y - 36
 
