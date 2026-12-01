@@ -790,14 +790,24 @@ function ns.FinishTooltip(maxWidth)
     local tipWidth = tip:GetWidth()
     local changed = false
     if type(tipWidth) == "number" and not isSecret(tipWidth) then
-        changed = tipWidth > maxWidth + 2
+        local okCompare, result = pcall(function()
+            return tipWidth > maxWidth + 2
+        end)
+        changed = okCompare and result == true
     end
     for i = 1, count do
         local left = _G["GameTooltipTextLeft" .. i]
         if left and left:IsShown() then
             local stringWidth = left:GetStringWidth() or 0
-            local widthKnown = type(stringWidth) == "number" and not isSecret(stringWidth)
-            if changed or (widthKnown and stringWidth > textWidth + 1) then
+            local tooWide = false
+            if not changed and type(stringWidth) == "number" and not isSecret(stringWidth) then
+                -- Secret widths can slip past the check above; never let a compare throw.
+                local okCompare, result = pcall(function()
+                    return stringWidth > textWidth + 1
+                end)
+                tooWide = okCompare and result == true
+            end
+            if changed or tooWide then
                 left:SetWidth(textWidth)
                 if left.SetWordWrap then
                     left:SetWordWrap(true)

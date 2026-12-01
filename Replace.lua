@@ -19,7 +19,7 @@ local UI = {
     TRAIN_NOTICE = 22,
     CORPSE_STRIP = 28,
     BOOK_STRIP = 28,
-    BOOK_NEAR_YARDS = 500,
+    BOOK_NEAR_YARDS = 300,
     BOOK_SCAN_SECONDS = 1,
     GLOW_MAX_SPREAD = 16,
     PI2 = math.pi * 2,
@@ -2831,6 +2831,197 @@ do
         return false
     end
 
+    -- when = "train" completes once every learnable class spell at or below
+    -- step.level is known. nil means this step is not a train step.
+    local function trainLevelFromStep(step)
+        if type(step) ~= "table" or step.when ~= "train" then
+            return nil
+        end
+        local level = tonumber(step.level)
+        if not level or level < 1 then
+            return nil
+        end
+        return math.floor(level)
+    end
+
+    local function noteTrainClear(level, missing)
+        if type(WaynotesCharDB) ~= "table" then
+            WaynotesCharDB = {}
+        end
+        local clear = tonumber(WaynotesCharDB.trainLevelClear) or 0
+        if missing then
+            if clear >= level then
+                local lowered = level - 1
+                WaynotesCharDB.trainLevelClear = lowered >= 1 and lowered or nil
+            end
+            return
+        end
+        if level > clear then
+            WaynotesCharDB.trainLevelClear = level
+        end
+    end
+
+    local function spellBlocked(entry)
+        if type(entry) ~= "table" then
+            return true
+        end
+        if entry.requiredTalentId and not spellKnown(entry.requiredTalentId) then
+            return true
+        end
+        if type(entry.requiredIds) == "table" then
+            for index = 1, #entry.requiredIds do
+                if not spellKnown(entry.requiredIds[index]) then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    -- true: a spell at or below maxLevel still needs training.
+    -- false: every learnable one is known. nil: no catalog or trainer to read.
+    local trainerWindowOpen = false
+    local function spellsMissingThrough(maxLevel)
+        if trainerWindowOpen
+            and type(GetNumTrainerServices) == "function"
+            and not (IsTradeskillTrainer and IsTradeskillTrainer())
+        then
+            local count = GetNumTrainerServices()
+            if type(count) == "number" and count > 0 then
+                local saw = false
+                local missing = false
+                for index = 1, count do
+                    local _, _, category = GetTrainerServiceInfo(index)
+                    local req = GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(index)
+                    req = tonumber(req)
+                    if req and req >= 1 and req <= maxLevel then
+                        saw = true
+                        if category ~= "used" then
+                            missing = true
+                        end
+                    end
+                end
+                if saw then
+                    return missing
+                end
+            end
+        end
+        if type(WT_API) ~= "table" then
+            return nil
+        end
+        local availableKey = WT_API.Status and WT_API.Status.AVAILABLE
+        if WT_API.IsReady and WT_API.IsReady() and type(WT_API.GetSpells) == "function" and type(availableKey) == "string" then
+            local spells = WT_API.GetSpells()
+            if type(spells) ~= "table" or #spells == 0 then
+                return nil
+            end
+            local sawLevel = false
+            for index = 1, #spells do
+                local spell = spells[index]
+                local req = type(spell) == "table" and tonumber(spell.level) or nil
+                if req and req >= 1 and req <= maxLevel then
+                    sawLevel = true
+                    if spell.status == availableKey and not spell.quest and not spell.isItem then
+                        local source = WT_API.GetSource and WT_API.GetSource(spell.id)
+                        if (not source or source.kind == "trainer")
+                            and not (WT_API.IsIgnored and WT_API.IsIgnored(spell.id))
+                        then
+                            return true
+                        end
+                    end
+                end
+            end
+            if sawLevel then
+                return false
+            end
+            return nil
+        end
+        if type(WT_API.GetCatalog) ~= "function" or type(UnitClass) ~= "function" then
+            return nil
+        end
+        local _, classToken = UnitClass("player")
+        if type(classToken) ~= "string" then
+            return nil
+        end
+        local ok, catalog = pcall(WT_API.GetCatalog, classToken)
+        if not ok or type(catalog) ~= "table" or #catalog == 0 then
+            return nil
+        end
+        for index = 1, #catalog do
+            local entry = catalog[index]
+            if type(entry) == "table"
+                and entry.kind == "trainer"
+                and type(entry.id) == "number"
+                and type(entry.level) == "number"
+                and entry.level >= 1
+                and entry.level <= maxLevel
+                and not spellKnown(entry.id)
+                and not spellBlocked(entry)
+                and not (WT_API.IsIgnored and WT_API.IsIgnored(entry.id))
+            then
+                return true
+            end
+        end
+        return false
+    end
+
+    function ns.GuideTrainStepDone(step)
+        local level = trainLevelFromStep(step)
+        if not level then
+            return false
+        end
+        local playerLevel = UnitLevel and UnitLevel("player") or 0
+        if type(playerLevel) ~= "number" or playerLevel < level then
+            return false
+        end
+        local missing = spellsMissingThrough(level)
+        if missing == nil then
+            local clear = type(WaynotesCharDB) == "table" and tonumber(WaynotesCharDB.trainLevelClear) or 0
+            return clear >= level
+        end
+        noteTrainClear(level, missing)
+        return not missing
+    end
+
+    -- Remember the open trainer before the window closes and the service list drops.
+    local function rememberOpenTrainer()
+        if not trainerWindowOpen
+            or type(GetNumTrainerServices) ~= "function"
+            or (IsTradeskillTrainer and IsTradeskillTrainer())
+            or type(GetTrainerServiceLevelReq) ~= "function"
+        then
+            return
+        end
+        local count = GetNumTrainerServices()
+        if type(count) ~= "number" or count < 1 then
+            return
+        end
+        local lowestMissing
+        local highest = 0
+        for index = 1, count do
+            local _, _, category = GetTrainerServiceInfo(index)
+            local req = tonumber(GetTrainerServiceLevelReq(index))
+            if req and req >= 1 then
+                if req > highest then
+                    highest = req
+                end
+                if category ~= "used" and (not lowestMissing or req < lowestMissing) then
+                    lowestMissing = req
+                end
+            end
+        end
+        if highest < 1 then
+            return
+        end
+        if lowestMissing then
+            noteTrainClear(lowestMissing, true)
+        end
+        local clearThrough = lowestMissing and (lowestMissing - 1) or highest
+        if clearThrough >= 1 then
+            noteTrainClear(clearThrough, false)
+        end
+    end
+
     -- Live class-trainer window: count services marked "available".
     local function openTrainerAvailableCount()
         if IsTradeskillTrainer and IsTradeskillTrainer() then
@@ -3221,6 +3412,13 @@ do
             trainPending = true
             return
         end
+        if event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
+            trainerWindowOpen = true
+            rememberOpenTrainer()
+        elseif event == "TRAINER_CLOSED" then
+            rememberOpenTrainer()
+            trainerWindowOpen = false
+        end
         invalidateMissingCache()
         if event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
             if not (IsTradeskillTrainer and IsTradeskillTrainer()) then
@@ -3254,6 +3452,13 @@ do
         else
             queueTrainStrip()
         end
+        if event == "TRAINER_UPDATE" or event == "TRAINER_CLOSED" or event == "PLAYER_LEVEL_UP"
+            or event == "LEARNED_SPELL_IN_TAB" or event == "LEARNED_SPELL_IN_SKILL_LINE"
+        then
+            if ns.QueueGuideCatchUp then
+                ns.QueueGuideCatchUp(0.2, false, true)
+            end
+        end
     end)
 
     -- Prefer What's Training live status when that addon is present.
@@ -3262,6 +3467,9 @@ do
         local function onWtEvent()
             invalidateMissingCache()
             queueTrainStrip()
+            if ns.QueueGuideCatchUp then
+                ns.QueueGuideCatchUp(0.2, false, true)
+            end
         end
         pcall(WT_API.RegisterCallback, owner, WT_API.Event and WT_API.Event.READY or "Ready", onWtEvent)
         pcall(WT_API.RegisterCallback, owner, WT_API.Event and WT_API.Event.SPELLS_CHANGED or "SpellsChanged", onWtEvent)
@@ -3968,10 +4176,12 @@ do
 
         -- Books already showing stay until the player passes the clear
         -- distance; new books only trigger within BOOK_NEAR_YARDS and never
-        -- while flying.
+        -- while flying or dead.
         local clearYards = tonumber(ns.db and ns.db.nearbyBookClearYards) or 750
         local triggerYards = math.min(UI.BOOK_NEAR_YARDS, clearYards)
         local flying = (IsFlying and IsFlying()) or (UnitOnTaxi and UnitOnTaxi("player"))
+        -- No book recommendations while dead (ghost or corpse run).
+        local dead = (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) and true or false
         local found = ns.NavNearbyBooks and ns.NavNearbyBooks(math.max(triggerYards, clearYards)) or {}
         local list = {}
         for index = 1, #found do
@@ -3984,7 +4194,7 @@ do
             else
                 qualifies = (not flying) and dist <= triggerYards
             end
-            if qualifies and not State.books.dismissed[key] then
+            if qualifies and not dead and not State.books.dismissed[key] then
                 list[#list + 1] = found[index]
             end
         end
@@ -4585,7 +4795,10 @@ local function placeCursorTooltip(owner)
     if owner and not tooltipOwnedBy(owner) then
         return
     end
-    if tracker and tracker.IsMouseOver and not tracker:IsMouseOver() then
+    -- Side notices (train, off-step) sit outside the tracker frame, so the
+    -- owner itself being under the cursor also keeps the tip alive.
+    local ownerHovered = owner and owner.IsMouseOver and owner:IsMouseOver()
+    if tracker and tracker.IsMouseOver and not tracker:IsMouseOver() and not ownerHovered then
         if clearGuideTips then
             clearGuideTips()
         end

@@ -13,6 +13,8 @@ local _, ns = ...
 --        Optional arriveYards overrides the default arrival radius.
 -- when = "grind" advances once you reach level (and optional xp into that
 --        level). xp in (0, 1) is a fraction of the bar; xp >= 1 is absolute.
+-- when = "train" advances once every learnable class spell at or below
+--        level is known. level is the spell level, such as 6.
 -- locale = "Razor Hill" is an optional place tag for sticky grouping.
 -- minLevel / maxLevel skip the step outside that character level.
 -- nearYards overrides the NEAR radius on kill/loot/pick objective steps

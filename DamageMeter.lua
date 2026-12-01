@@ -24,6 +24,7 @@ local PAD = 4
 local MAX_ROWS = 6
 local ICON_TEXTURE = "Interface\\WorldStateFrame\\Icons-Classes"
 local BAR_TEXTURE = "Interface\\BUTTONS\\WHITE8X8"
+local BAR_DARKEN = 0.6 -- multiplies the class color for bars and row backgrounds so white text reads on bright classes
 
 local FALLBACK_COORDS = {
     WARRIOR = { 0, 0.25, 0, 0.25 },
@@ -132,15 +133,19 @@ local function plainNumber(value)
     return type(value) == "number" and not isSecret(value)
 end
 
+-- Same look as the tracker text: the "Outline guide text" option decides the
+-- outline, and every string gets the same 1px drop shadow.
 local function applyFont(fs, size, flags)
     if ns.RG and ns.RG.applyFont then
         ns.RG.applyFont(fs, size, flags or "")
-        return
+    else
+        local font = GameFontHighlight and GameFontHighlight:GetFont() or "Fonts\\FRIZQT__.TTF"
+        if not fs:SetFont(font, size, flags or "") then
+            fs:SetFont(font, size)
+        end
     end
-    local font = GameFontHighlight and GameFontHighlight:GetFont() or "Fonts\\FRIZQT__.TTF"
-    if not fs:SetFont(font, size, flags or "") then
-        fs:SetFont(font, size)
-    end
+    fs:SetShadowOffset(1, -1)
+    fs:SetShadowColor(0, 0, 0, 1)
 end
 
 -- Create a font string that already has a font, so SetText is always safe.
@@ -413,7 +418,7 @@ local function layoutRow(row, index)
         stamp:SetSize(ICON_SIZE, ICON_SIZE)
     end
     for _, fs in ipairs({ row.pct, row.dps, row.value, row.name }) do
-        applyFont(fs, FONT_SIZE, "OUTLINE")
+        applyFont(fs, FONT_SIZE, "")
     end
     row.pct:SetWidth(PCT_W)
     row.pctShown = nil -- repaint re-applies the percent column layout
@@ -470,22 +475,22 @@ local function acquireRow(index)
         row.outline[index] = stamp
     end
 
-    row.pct = makeText(overlay, FONT_SIZE, "OUTLINE")
+    row.pct = makeText(overlay, FONT_SIZE, "")
     row.pct:SetPoint("RIGHT", -4, 0)
     row.pct:SetWidth(PCT_W)
     row.pct:SetJustifyH("RIGHT")
 
-    row.dps = makeText(overlay, FONT_SIZE, "OUTLINE")
+    row.dps = makeText(overlay, FONT_SIZE, "")
     row.dps:SetPoint("RIGHT", row.pct, "LEFT", -4, 0)
     row.dps:SetWidth(DPS_W)
     row.dps:SetJustifyH("RIGHT")
 
-    row.value = makeText(overlay, FONT_SIZE, "OUTLINE")
+    row.value = makeText(overlay, FONT_SIZE, "")
     row.value:SetPoint("RIGHT", row.dps, "LEFT", -4, 0)
     row.value:SetWidth(VALUE_W)
     row.value:SetJustifyH("RIGHT")
 
-    row.name = makeText(overlay, FONT_SIZE, "OUTLINE")
+    row.name = makeText(overlay, FONT_SIZE, "")
     row.name:SetPoint("LEFT", row.icon, "RIGHT", ICON_BORDER + 4, 0)
     row.name:SetPoint("RIGHT", row.value, "LEFT", -6, 0)
     row.name:SetJustifyH("LEFT")
@@ -542,8 +547,9 @@ local function paintRow(row, source, maxAmount, total, sessionType)
         end
     end
 
-    row.back:SetVertexColor(r, g, b, 0.22)
-    row.bar:SetStatusBarColor(r, g, b, 0.85)
+    local shadeR, shadeG, shadeB = r * BAR_DARKEN, g * BAR_DARKEN, b * BAR_DARKEN
+    row.back:SetVertexColor(shadeR, shadeG, shadeB, 0.22)
+    row.bar:SetStatusBarColor(shadeR, shadeG, shadeB, 0.85)
 
     if not isSecret(maxAmount) and (type(maxAmount) ~= "number" or maxAmount <= 0) then
         maxAmount = 1
@@ -661,7 +667,7 @@ local function paintHeader()
     titleText:SetTextColor(edgeR, edgeG, edgeB)
     resetButton.text:SetTextColor(detailR, detailG, detailB)
     emptyText:SetTextColor(detailR, detailG, detailB)
-    applyFont(titleText, FONT_SIZE, "OUTLINE")
+    applyFont(titleText, FONT_SIZE, "")
     applyFont(resetButton.text, FONT_SIZE - 1, "")
     applyFont(emptyText, FONT_SIZE, "")
 end
@@ -748,7 +754,7 @@ local function ensurePanel()
     titleButton:SetPoint("TOPLEFT", 0, 0)
     titleButton:SetPoint("BOTTOMRIGHT", resetButton, "BOTTOMLEFT", -4, 0)
     titleButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    titleText = makeText(titleButton, FONT_SIZE, "OUTLINE")
+    titleText = makeText(titleButton, FONT_SIZE, "")
     titleText:SetAllPoints()
     titleText:SetJustifyH("LEFT")
     titleText:SetText("Damage")
