@@ -40,6 +40,10 @@ local FALLBACK_COORDS = {
 
 local EMPTY = {}
 local filtered = {}
+local groupGuids = {}
+local groupNames = {}
+local lastDungeonKey = nil
+local dungeonWatchReady = false
 
 -- Which session the meter shows. Stored in ns.db.damageMeterView.
 ns.DamageMeterViews = {
@@ -299,16 +303,73 @@ local function isPlayerSource(source)
     return type(class) == "string" and validClass(class)
 end
 
--- Keep only real players. The client's list can include non-player sources
--- (for example a dungeon boss). Returns the list plus a max and total computed
--- from it, or nil for those when any amount is secret.
+-- Snapshot who is currently in the group so leavers can be dropped from the
+-- meter. The client keeps their combat data; we just stop showing them.
+local function refreshRoster()
+    wipe(groupGuids)
+    wipe(groupNames)
+    local function addUnit(unit)
+        local guid = UnitGUID and UnitGUID(unit)
+        if type(guid) == "string" and guid ~= "" and not isSecret(guid) then
+            groupGuids[guid] = true
+        end
+        local name, realm = UnitName and UnitName(unit)
+        if type(name) == "string" and name ~= "" and not isSecret(name) then
+            groupNames[name] = true
+            if type(realm) == "string" and realm ~= "" and not isSecret(realm) then
+                groupNames[name .. "-" .. realm] = true
+            end
+        end
+    end
+    addUnit("player")
+    if IsInRaid and IsInRaid() then
+        local count = GetNumGroupMembers and GetNumGroupMembers() or 0
+        for index = 1, count do
+            addUnit("raid" .. index)
+        end
+    elseif inGroup() then
+        local count = GetNumGroupMembers and GetNumGroupMembers() or 0
+        for index = 1, math.max(0, count - 1) do
+            addUnit("party" .. index)
+        end
+    end
+end
+
+-- Drop anyone who is no longer in the group. Secret fields stay visible until
+-- the client reveals them (same approach as isPlayerSource).
+local function isActiveGroupMember(source)
+    if source.isLocalPlayer == true then
+        return true
+    end
+    local guid = source.sourceGUID
+    if type(guid) == "string" and not isSecret(guid) then
+        return groupGuids[guid] == true
+    end
+    local name = source.name
+    if type(name) == "string" and not isSecret(name) then
+        if groupNames[name] then
+            return true
+        end
+        local base = name:match("^([^%-]+)")
+        return base ~= nil and groupNames[base] == true
+    end
+    if isSecret(guid) or isSecret(name) or isSecret(source.isLocalPlayer) then
+        return true
+    end
+    return false
+end
+
+-- Keep only real players still in the group. The client's list can include
+-- non-player sources (for example a dungeon boss) and people who already left.
+-- Returns the list plus a max and total computed from it, or nil for those
+-- when any amount is secret.
 local function playersOnly(sources)
     wipe(filtered)
     local allPlain = true
     local top, sum = 0, 0
     for index = 1, #sources do
         local source = sources[index]
-        if type(source) == "table" and isPlayerSource(source) then
+        if type(source) == "table" and isPlayerSource(source) and isActiveGroupMember(source) then
             filtered[#filtered + 1] = source
             if plainNumber(source.totalAmount) then
                 sum = sum + source.totalAmount
@@ -332,6 +393,38 @@ local function resetData()
     end
     heldCurrent = false
     scrollOffset = 0
+end
+
+-- Clear the meter once per dungeon entry when the option is on. Zone tracking
+-- always runs while the meter is active; the first observation after load (or
+-- while already inside) only remembers the zone so a reload mid-run does not
+-- wipe the meter.
+local function considerDungeonReset()
+    if not IsInInstance then
+        return
+    end
+    local inInstance, instanceType = IsInInstance()
+    if not inInstance or instanceType ~= "party" then
+        lastDungeonKey = nil
+        dungeonWatchReady = true
+        return
+    end
+    local name = GetInstanceInfo and GetInstanceInfo() or nil
+    if type(name) ~= "string" or name == "" then
+        return
+    end
+    if not dungeonWatchReady then
+        lastDungeonKey = name
+        dungeonWatchReady = true
+        return
+    end
+    if lastDungeonKey == name then
+        return
+    end
+    lastDungeonKey = name
+    if enabled() and ns.db and ns.db.damageMeterResetOnDungeonEnter then
+        resetData()
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -585,6 +678,7 @@ local function drawRows()
     if not panel or not panel:IsShown() then
         return
     end
+    refreshRoster()
     local session, why = getSession()
     local sources = session and session.combatSources
     local maxAmount = session and session.maxAmount
@@ -912,9 +1006,25 @@ local function setRunning(on)
         inCombat = UnitAffectingCombat and UnitAffectingCombat("player") and true or false
         heldCurrent = inCombat
         manualOverall = nil
+        refreshRoster()
+        considerDungeonReset()
         driver:RegisterEvent("PLAYER_REGEN_DISABLED")
         driver:RegisterEvent("PLAYER_REGEN_ENABLED")
+        driver:RegisterEvent("GROUP_ROSTER_UPDATE")
+        driver:RegisterEvent("PLAYER_ENTERING_WORLD")
+        driver:RegisterEvent("ZONE_CHANGED_NEW_AREA")
         driver:SetScript("OnEvent", function(_, event)
+            if event == "GROUP_ROSTER_UPDATE" then
+                refreshRoster()
+                scrollOffset = 0
+                safe(drawRows)
+                return
+            end
+            if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+                considerDungeonReset()
+                safe(drawRows)
+                return
+            end
             inCombat = event == "PLAYER_REGEN_DISABLED"
             if inCombat then
                 heldCurrent = true

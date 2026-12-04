@@ -216,6 +216,13 @@ local function nearestPadFit(wx, wy)
     return best
 end
 
+-- Classic continent ids used by Forever flight / dock JSON. Custom Forever
+-- zones (Zephras = 2991, etc.) are not in that graph; aligning them to the
+-- nearest Kalimdor pad swapped axes and invented multi-kyd walks / hearths.
+local function classicContinent(instance)
+    return instance == 0 or instance == 1
+end
+
 local function playerPoint()
     local now = (GetTime and GetTime()) or 0
     -- Fly-rec / travel pulse every 0.25–0.5s; reuse a fresh sample briefly so
@@ -234,7 +241,6 @@ local function playerPoint()
     if hbd and type(hbd.GetPlayerWorldPosition) == "function" then
         local ok, wx, wy, instance = pcall(hbd.GetPlayerWorldPosition, hbd)
         if ok and isNumber(wx) and isNumber(wy) then
-            wx, wy = alignToFlightWorld(wx, wy)
             -- Forever flight JSON uses UnitPosition continent ids (0/1). HBD's
             -- instance often disagrees; prefer UnitPosition so same-continent
             -- FP filters do not skip every Kalimdor pad (or tip EK ones).
@@ -244,14 +250,25 @@ local function playerPoint()
                     instance = unitInstance
                 end
             end
+            -- Only remap onto flight-pad axes on classic continents. Doing it
+            -- on Zephras locked the player next to Zoram'gar and made a 171 yd
+            -- step look like a multi-kyd hearth save.
+            if classicContinent(instance) then
+                wx, wy = alignToFlightWorld(wx, wy)
+            end
             return remember(wx, wy, instance)
         end
     end
     -- Forever often leaves HBD player world unset. UnitPosition returns
-    -- (y, x) on retail-style clients; try that first, then (a, b).
+    -- (y, x) on retail-style clients; Nav.lua always uses that order.
     if type(UnitPosition) == "function" then
         local ok, a, b, _, instance = pcall(UnitPosition, "player")
         if ok and isNumber(a) and isNumber(b) then
+            -- Custom Forever instances: match Nav (y,x) → (x,y). Flight-pad
+            -- discovery would pick a Kalimdor pad by accident.
+            if not classicContinent(instance) then
+                return remember(b, a, instance)
+            end
             if unitPosUseAB ~= nil then
                 if unitPosUseAB then
                     return remember(a, b, instance)
@@ -1195,6 +1212,14 @@ local function hearthCloserSuggestion(dest)
     end
     local compareInstance = destInstance or bindInstance or pinstance
     local playerDist = worldDistance(compareInstance, px, py, dest.wx, dest.wy)
+    -- Same-zone map pins: prefer zone yards when world coords disagree (Forever
+    -- custom continents used to invent multi-kyd gaps next to the step).
+    if isNumber(dest.map) and isNumber(dest.x) and isNumber(dest.y) and ns.PinZoneDistance then
+        local zoneDist = ns.PinZoneDistance(dest.map, dest.x, dest.y, dest.zone)
+        if isNumber(zoneDist) and (not playerDist or zoneDist + 40 < playerDist) then
+            playerDist = zoneDist
+        end
+    end
     local bindDist = worldDistance(compareInstance, place.wx, place.wy, dest.wx, dest.wy)
     if not playerDist or not bindDist then
         return nil
@@ -1885,6 +1910,20 @@ local function routeWalk(dest, fromWx, fromWy, fromInstance, label)
         return nil
     end
     local yards = worldDistance(fromInstance or walkInstance, fromWx, fromWy, walkWx, walkWy)
+    -- Prefer honest same-zone yards when measuring from the live player and
+    -- world space looks inflated (Forever custom continents vs classic pads).
+    -- Do not use this for bind→dest after-hearth walks.
+    local liveX, liveY = playerPointCache.wx, playerPointCache.wy
+    if isNumber(liveX) and isNumber(liveY)
+        and math.abs(fromWx - liveX) < 1 and math.abs(fromWy - liveY) < 1
+        and isNumber(dest.map) and isNumber(dest.x) and isNumber(dest.y)
+        and ns.PinZoneDistance
+    then
+        local zoneDist = ns.PinZoneDistance(dest.map, dest.x, dest.y, dest.zone)
+        if isNumber(zoneDist) and (not yards or zoneDist + 40 < yards) then
+            yards = zoneDist
+        end
+    end
     if not yards then
         return nil
     end

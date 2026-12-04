@@ -946,6 +946,9 @@ local OBJECTIVE_SKIP = {
     collect = true,
     slain = true,
     loot = true,
+    healed = true,
+    rescued = true,
+    saved = true,
 }
 
 local function objectivePlain(text)
@@ -1239,6 +1242,20 @@ local function objectiveListed(step, line)
             return true
         end
     end
+    -- Group counts like "[PICK]Injured Druid[/] (7)" hide per-NPC heal/kill
+    -- rows ("Neyasteel Mossmender 1/1") that are the real progress while the
+    -- meta "0/7 Injured Druids healed" line stays stuck. Keep those live n/m
+    -- rows whenever the step authored a (N) count.
+    if type(step.details) == "table" then
+        local plain = objectivePlain(line)
+        if plain:match("%d+%s*/%s*%d+") then
+            for _, detail in ipairs(step.details) do
+                if type(detail) == "string" and objectivePlain(detail):match("%(%d+%)%s*$") then
+                    return true
+                end
+            end
+        end
+    end
     return false
 end
 
@@ -1296,23 +1313,78 @@ local function authoredObjectivesDone(step, questId)
     if not states then
         return bags
     end
-    local matched = 0
-    for _, name in ipairs(names) do
-        local need = objectiveTokens(name)
-        local hit = false
-        local finished = true
-        for _, info in ipairs(states) do
-            if tokensCover(objectiveTokens(info.text), need) then
-                hit = true
-                if not info.finished then
-                    finished = false
+    local function authoredCountNeed(name)
+        if type(step.details) ~= "table" then
+            return nil
+        end
+        local want = objectiveTokens(name)
+        for _, line in ipairs(step.details) do
+            if type(line) == "string" then
+                local plain = objectivePlain(line)
+                local label, need = plain:match("^(.-)%s*%((%d+)%)%s*$")
+                need = tonumber(need)
+                if label and need and need > 0 then
+                    local labelTok = objectiveTokens(label)
+                    if tokensCover(labelTok, want) and tokensCover(want, labelTok) then
+                        return need
+                    end
                 end
             end
         end
-        if hit then
+    end
+    local matched = 0
+    for _, name in ipairs(names) do
+        local need = objectiveTokens(name)
+        local groupNeed = authoredCountNeed(name)
+        if groupNeed then
+            -- Meta "0/7 Injured Druids healed" can stay stuck on Forever while
+            -- each named druid row finishes. Count finished per-NPC rows too.
+            local filled = 0
+            local metaDone = false
+            for _, info in ipairs(states) do
+                local live = objectiveTokens(info.text)
+                if tokensCover(live, need) then
+                    local a, b = objectivePlain(info.text):match("(%d+)%s*/%s*(%d+)")
+                    a, b = tonumber(a), tonumber(b)
+                    if a and b and b > 0 then
+                        filled = math.max(filled, a)
+                    end
+                    if info.finished or (a and b and a >= b) then
+                        metaDone = true
+                    end
+                elseif info.finished then
+                    local claimed = false
+                    for _, other in ipairs(names) do
+                        if other ~= name and tokensCover(live, objectiveTokens(other)) then
+                            claimed = true
+                            break
+                        end
+                    end
+                    if not claimed then
+                        filled = filled + 1
+                    end
+                end
+            end
             matched = matched + 1
-            if not finished then
+            if not metaDone and filled < groupNeed then
                 return false
+            end
+        else
+            local hit = false
+            local finished = true
+            for _, info in ipairs(states) do
+                if tokensCover(objectiveTokens(info.text), need) then
+                    hit = true
+                    if not info.finished then
+                        finished = false
+                    end
+                end
+            end
+            if hit then
+                matched = matched + 1
+                if not finished then
+                    return false
+                end
             end
         end
     end
@@ -1409,21 +1481,27 @@ stepApplies = function(step)
             return false
         end
     end
+    -- Class / race gates fail closed: unknown player identity must not reveal
+    -- other-class or other-race steps.
     local class = ns.PlayerClass()
-    if class then
-        if step.classes and #step.classes > 0 and not listed(step.classes, class) then
+    if step.classes and #step.classes > 0 then
+        if not class or not listed(step.classes, class) then
             return false
         end
-        if listed(step.excludeClasses, class) then
+    end
+    if step.excludeClasses and #step.excludeClasses > 0 then
+        if not class or listed(step.excludeClasses, class) then
             return false
         end
     end
     local race = ns.PlayerRace()
-    if race then
-        if step.races and #step.races > 0 and not listed(step.races, race) then
+    if step.races and #step.races > 0 then
+        if not race or not listed(step.races, race) then
             return false
         end
-        if listed(step.excludeRaces, race) then
+    end
+    if step.excludeRaces and #step.excludeRaces > 0 then
+        if not race or listed(step.excludeRaces, race) then
             return false
         end
     end
@@ -1502,10 +1580,26 @@ local function findSentenceBreak(text)
     return nil
 end
 
--- Keep shared note text; drop "Horde:" / "Alliance:" sentences for the other faction.
-local function filterFactionLabeledText(text, faction)
+-- Keep shared note text; drop other-faction and other-class labeled bits.
+-- Class labels are whole-line prefixes ("Shaman: Accept ..."). Faction labels
+-- can sit mid-note ("Horde: Fly from ... Alliance: Fly from ...").
+local function filterFactionLabeledText(text, faction, class)
     if type(text) ~= "string" or text == "" then
         return nil
+    end
+    local classLabel, classRest = text:match("^%s*([%a][%a%s]*):%s*(.+)$")
+    if classLabel then
+        local resolved = CLASS_CANON[classLabel:lower():gsub("%s+", "")]
+        if resolved then
+            if class and resolved == class then
+                text = strtrim(classRest)
+            else
+                return nil
+            end
+            if text == "" then
+                return nil
+            end
+        end
     end
     if faction ~= "Alliance" and faction ~= "Horde" then
         return text
@@ -3585,6 +3679,12 @@ local function detailCovers(longKey, shortKey)
         looted = true,
         destroy = true,
         destroyed = true,
+        heal = true,
+        healed = true,
+        rescue = true,
+        rescued = true,
+        save = true,
+        saved = true,
     }
     local function words(key)
         local list = {}
@@ -4030,18 +4130,19 @@ local function authoredPresentation(step)
     end
     local headlineKey = detailKey(headline)
     local noteFaction = playerFactionForNotes()
+    local noteClass = ns.PlayerClass and ns.PlayerClass()
     -- Authored notes before extra sentences / detail lists so they cannot be
     -- dropped by the detail cap or buried under "+ more notes".
-    local guideNote = scrubPlayerText(filterFactionLabeledText(step.note, noteFaction))
+    local guideNote = scrubPlayerText(filterFactionLabeledText(step.note, noteFaction, noteClass))
     if guideNote then
         addDetail(details, seen, guideNote, headlineKey)
     end
     for _, sentence in ipairs(keep) do
-        addDetail(details, seen, sentence, headlineKey)
+        addDetail(details, seen, filterFactionLabeledText(sentence, noteFaction, noteClass), headlineKey)
     end
     if type(step.details) == "table" then
         for _, line in ipairs(step.details) do
-            addDetail(details, seen, filterFactionLabeledText(line, noteFaction), headlineKey)
+            addDetail(details, seen, filterFactionLabeledText(line, noteFaction, noteClass), headlineKey)
         end
     end
     if headline == "" then
@@ -4106,33 +4207,35 @@ function ns.GuideStepListData()
     resetQuestLogTitleCache()
     local entries = {}
     for index, step in ipairs(guide.steps) do
-        local headline, details = authoredPresentation(step)
-        local header = plainStepListText(headline) or ("Step " .. index)
-        local tips = {}
-        if type(details) == "table" then
-            for _, line in ipairs(details) do
-                local plain = plainStepListText(line)
-                if plain and plain ~= header then
-                    tips[#tips + 1] = plain
+        if stepApplies(step) then
+            local headline, details = authoredPresentation(step)
+            local header = plainStepListText(headline) or ("Step " .. index)
+            local tips = {}
+            if type(details) == "table" then
+                for _, line in ipairs(details) do
+                    local plain = plainStepListText(line)
+                    if plain and plain ~= header then
+                        tips[#tips + 1] = plain
+                    end
                 end
             end
-        end
-        local quests
-        if type(step.quests) == "table" then
-            for _, id in ipairs(step.quests) do
-                id = tonumber(id)
-                if id and id > 0 then
-                    quests = quests or {}
-                    quests[#quests + 1] = id
+            local quests
+            if type(step.quests) == "table" then
+                for _, id in ipairs(step.quests) do
+                    id = tonumber(id)
+                    if id and id > 0 then
+                        quests = quests or {}
+                        quests[#quests + 1] = id
+                    end
                 end
             end
+            entries[#entries + 1] = {
+                index = index,
+                header = header,
+                details = tips,
+                quests = quests,
+            }
         end
-        entries[index] = {
-            index = index,
-            header = header,
-            details = tips,
-            quests = quests,
-        }
     end
     return entries, current, guide.id
 end
