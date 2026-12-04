@@ -1629,10 +1629,15 @@ do
         end
         State.flight.chrome = want
         placeBottomChrome()
-        State.remeasure = true
-        State.lastSignature = nil
-        if tracker:IsShown() then
-            ns.MarkTrackerDirty(false)
+        -- No active guide keeps a header-only tracker; grow it for the strip.
+        if State.guideCollapsed then
+            tracker:SetHeight(UI.HEADER_BOTTOM + 2 + want)
+        else
+            State.remeasure = true
+            State.lastSignature = nil
+            if tracker:IsShown() then
+                ns.MarkTrackerDirty(false)
+            end
         end
     end
 
@@ -1705,7 +1710,7 @@ do
             end
         end
 
-        local showUI = not State.guideCollapsed and tracker:IsShown() and ns.db and ns.db.showFlightTimer ~= false and state.flying
+        local showUI = tracker:IsShown() and ns.db and ns.db.showFlightTimer ~= false and state.flying
         if not showUI then
             if State.flight.chrome > 0 then
                 showStrip(false)
@@ -4177,7 +4182,7 @@ do
         -- Books already showing stay until the player passes the clear
         -- distance; new books only trigger within BOOK_NEAR_YARDS and never
         -- while flying or dead.
-        local clearYards = tonumber(ns.db and ns.db.nearbyBookClearYards) or 750
+        local clearYards = tonumber(ns.db and ns.db.nearbyBookClearYards) or 500
         local triggerYards = math.min(UI.BOOK_NEAR_YARDS, clearYards)
         local flying = (IsFlying and IsFlying()) or (UnitOnTaxi and UnitOnTaxi("player"))
         -- No book recommendations while dead (ghost or corpse run).
@@ -8011,6 +8016,18 @@ local function layout(items, resetScroll)
     return measured
 end
 
+-- Secure use-item / target buttons parented under the tracker make it
+-- protected. SetWidth/SetHeight/SetPoint on it (or its rows) taint-blocks.
+local function trackerGeometryLocked()
+    if not InCombatLockdown() then
+        return false
+    end
+    if tracker.IsProtected and tracker:IsProtected() then
+        return true
+    end
+    return next(State.parked) and true or false
+end
+
 -- No active guide: keep the title bar and drop the step area. A zero-height
 -- frame has no rect, so the damage meter anchored under it would vanish too.
 State.applyGuideCollapse = function()
@@ -8020,6 +8037,10 @@ State.applyGuideCollapse = function()
         and not (ns.GuideId and ns.GuideId())
     if not collapsed then
         if not State.guideCollapsed then
+            return
+        end
+        if trackerGeometryLocked() then
+            State.remeasure = true
             return
         end
         State.guideCollapsed = false
@@ -8046,9 +8067,14 @@ State.applyGuideCollapse = function()
         styleTracker()
         return
     end
+    if trackerGeometryLocked() then
+        State.remeasure = true
+        return
+    end
     State.guideCollapsed = true
     tracker:SetWidth(readTrackerWidth())
-    tracker:SetHeight(UI.HEADER_BOTTOM + 2)
+    -- Keep room for an in-progress flight timer even with no guide open.
+    tracker:SetHeight(UI.HEADER_BOTTOM + 2 + (State.flight.chrome or 0))
     if tracker.SetClipsChildren then
         tracker:SetClipsChildren(false)
     end
@@ -8077,9 +8103,6 @@ State.applyGuideCollapse = function()
     end
     styleStepButtons()
     styleTracker()
-    if State.flight.strip then
-        State.flight.strip:Hide()
-    end
     if State.flyRec.strip then
         State.flyRec.strip:Hide()
     end
@@ -8544,6 +8567,18 @@ function ns.RefreshTracker(force)
     ns.PerfAdd(key, debugprofilestop() - start)
 end
 
+-- Layout skipped while secure buttons protected the tracker; rebuild now.
+do
+    local regen = CreateFrame("Frame")
+    regen:RegisterEvent("PLAYER_REGEN_ENABLED")
+    regen:SetScript("OnEvent", function()
+        if State.remeasure then
+            ns.MarkTrackerDirty(true)
+        end
+        reassertActions()
+    end)
+end
+
 function ns.IsMoreStepsExpanded()
     return State.moreStepsExpanded and true or false
 end
@@ -8724,19 +8759,21 @@ State.refreshTracker = function(force)
     placeGuidePercent()
 
     local scale = ns.db.trackerScale or 1.2
-    if math.abs((tracker:GetScale() or 1) - scale) > 0.001 then
+    if math.abs((tracker:GetScale() or 1) - scale) > 0.001 and not trackerGeometryLocked() then
         tracker:SetScale(scale)
     end
 
     local contentChanged = signature ~= State.lastSignature
 
     -- Combat: never restyle chrome / rebuild the step list on every kill tick.
-    -- Previously this lite path only ran when secure buttons were parked, so
-    -- text-only steps paid the full out-of-combat rebuild (~50ms) in combat.
+    -- Text-only steps can still run a full layout. When secure buttons are
+    -- parked under the tracker it is protected, so SetWidth/layout must wait.
     if InCombatLockdown() then
         local rowCount = #displayItems
         local rowCountChanged = rowCount ~= (State.combatRowCount or -1)
-        if force or rowCountChanged or State.remeasure then
+        local wantLayout = force or rowCountChanged or State.remeasure
+        local locked = trackerGeometryLocked()
+        if wantLayout and not locked then
             if layout(displayItems, contentChanged or force) then
                 State.lastSignature = signature
                 State.remeasure = false
@@ -8744,25 +8781,31 @@ State.refreshTracker = function(force)
             else
                 State.remeasure = true
             end
-        elseif contentChanged then
-            State.lastSignature = signature
-            for index, item in ipairs(displayItems) do
-                local row = State.rows[index]
-                if row and row.text then
-                    local main = index == 1
-                    if row.badge and row.badge.text then
-                        local badgeNumber, badgeText = badgeLabel(item, index)
-                        RG.applyFont(row.badge.text, badgeFontSize(main, badgeNumber), "OUTLINE")
-                        row.badge.text:SetText(badgeText)
-                        row.badge.stepIndex = item.stepIndex
-                        row.badge.sticky = item.sticky
-                        bindStepTip(row, item)
+        else
+            if wantLayout and locked then
+                State.remeasure = true
+                State.combatRowCount = rowCount
+            end
+            if contentChanged or (wantLayout and locked) then
+                State.lastSignature = signature
+                for index, item in ipairs(displayItems) do
+                    local row = State.rows[index]
+                    if row and row.text then
+                        local main = index == 1
+                        if row.badge and row.badge.text then
+                            local badgeNumber, badgeText = badgeLabel(item, index)
+                            RG.applyFont(row.badge.text, badgeFontSize(main, badgeNumber), "OUTLINE")
+                            row.badge.text:SetText(badgeText)
+                            row.badge.stepIndex = item.stepIndex
+                            row.badge.sticky = item.sticky
+                            bindStepTip(row, item)
+                        end
+                        if row.arrow and not item.__rxpbCompleting then
+                            row.arrow.__rxpbWp = item.waypoint
+                        end
+                        applyRowText(row, item, index)
+                        syncProgressBars(row, item)
                     end
-                    if row.arrow and not item.__rxpbCompleting then
-                        row.arrow.__rxpbWp = item.waypoint
-                    end
-                    applyRowText(row, item, index)
-                    syncProgressBars(row, item)
                 end
             end
         end

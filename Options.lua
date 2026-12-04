@@ -1107,6 +1107,10 @@ local function build(parent)
     placeCheck(damageGroup, body, y)
     y = y - 30
 
+    local damageDungeonReset = createCheck(body, "Reset damage meter on dungeon enter", "Clears the damage meter when you enter a dungeon so the run starts from a clean slate.", "damageMeterResetOnDungeonEnter")
+    placeCheck(damageDungeonReset, body, y)
+    y = y - 30
+
     local damageRow = createSlider(body, "Damage meter row height", "Height of each damage meter row.", "damageMeterRowHeight", function()
         return ns.db and ns.db.showDamageMeter
     end, { min = 14, max = 32, step = 1, percent = false, decimals = 0, suffix = " px" })
@@ -1174,7 +1178,7 @@ local function build(parent)
     y = y - 36
 
     local bookClearRange = { min = 100, max = 5000, step = 50, percent = false, decimals = 0, suffix = " yd" }
-    local bookClear = createSlider(body, "Library book notice range", "Once the library book note is showing, it is removed when you move farther than this from the book. Default 750 yards.", "nearbyBookClearYards", function()
+    local bookClear = createSlider(body, "Library book notice range", "Once the library book note is showing, it is removed when you move farther than this from the book. Default 500 yards.", "nearbyBookClearYards", function()
         return ns.db and ns.db.showNearbyBooks ~= false
     end, bookClearRange)
     placeIn(bookClear, body, y)
