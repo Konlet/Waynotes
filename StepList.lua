@@ -437,6 +437,16 @@ local function ensurePanel()
         stylePanel()
     end)
 
+    -- Windows docked under the guide measure from the lowest point, which
+    -- includes this list while it is open (see Dock.lua).
+    local function updateDockBounds()
+        if ns.UpdateDockBounds then
+            ns.UpdateDockBounds()
+        end
+    end
+    panel:HookScript("OnShow", updateDockBounds)
+    panel:HookScript("OnHide", updateDockBounds)
+
     return panel
 end
 

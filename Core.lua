@@ -96,16 +96,6 @@ ns.defaults = {
     menuGlowRadius = 8,
     showGuidePercent = true,
     showStepList = false,
-    showDamageMeter = true,
-    damageMeterView = "auto",
-    damageMeterRowHeight = 18,
-    damageMeterFontSize = 12,
-    damageMeterGroupOnly = true,
-    damageMeterResetOnDungeonEnter = true,
-    damageFadeUnlessHover = false,
-    damageIdleAlpha = 0.4,
-    damageFadeInCombat = false,
-    damageCombatAlpha = 0.3,
     showFlightTimer = true,
     showFlightRecommend = true,
     flightRecommendMinYards = 500,
@@ -854,8 +844,6 @@ local percentKeys = {
     stepListAlpha = true,
     idleAlpha = true,
     combatAlpha = true,
-    damageIdleAlpha = true,
-    damageCombatAlpha = true,
     arrowAlpha = true,
     activeItemAlpha = true,
     targetAlpha = true,
@@ -867,8 +855,6 @@ local boolKeys = {
     textOutline = true,
     fadeUnlessHover = true,
     fadeInCombat = true,
-    damageFadeUnlessHover = true,
-    damageFadeInCombat = true,
     replaceGuide = true,
     simpleMode = true,
     trackerFitHeight = true,
@@ -881,9 +867,6 @@ local boolKeys = {
     menuBorderGlow = true,
     showGuidePercent = true,
     showStepList = true,
-    showDamageMeter = true,
-    damageMeterGroupOnly = true,
-    damageMeterResetOnDungeonEnter = true,
     showFlightTimer = true,
     showFlightRecommend = true,
     showTrainReminders = true,
@@ -1047,23 +1030,6 @@ local function sanitizeOptionValue(key, value, default)
             value = value + 360
         end
         return value
-    end
-    if key == "damageMeterRowHeight" or key == "damageMeterFontSize" then
-        if type(value) ~= "number" then
-            return default
-        end
-        value = math.floor(value + 0.5)
-        local low, high = 14, 32
-        if key == "damageMeterFontSize" then
-            low, high = 8, 20
-        end
-        return math.max(low, math.min(high, value))
-    end
-    if key == "damageMeterView" then
-        if value == "auto" or value == "hold" or value == "overall" or value == "current" then
-            return value
-        end
-        return default
     end
     if key == "theme" then
         if value ~= "custom" and not ns.themesById[value] then
@@ -1285,10 +1251,6 @@ ns.visualKeys = {
     "idleAlpha",
     "fadeInCombat",
     "combatAlpha",
-    "damageFadeUnlessHover",
-    "damageIdleAlpha",
-    "damageFadeInCombat",
-    "damageCombatAlpha",
     "arrowAlpha",
     "activeItemAlpha",
     "targetAlpha",
@@ -1920,9 +1882,6 @@ function ns.Apply()
             ns.SetStepListAlpha(fadeCurrent)
         end
     end
-    if ns.UpdateDamageMeterFade then
-        ns.UpdateDamageMeterFade(0, true)
-    end
 end
 
 function ns.Reset()
@@ -1953,10 +1912,6 @@ local function safe(fn)
 end
 
 local function updateFade(dt)
-    -- The damage meter fades on its own settings, apart from the guide.
-    if ns.UpdateDamageMeterFade then
-        ns.UpdateDamageMeterFade(dt)
-    end
     local frame = guideFadeFrame()
     if not frame then
         return

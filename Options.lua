@@ -377,66 +377,6 @@ local function createLayers(parent)
     return holder
 end
 
-local DAMAGE_VIEW_ROW = 22
-
-local function createDamageView(parent)
-    local views = ns.DamageMeterViews or {}
-    local holder = CreateFrame("Frame", nil, parent)
-    holder:SetHeight(18 + #views * DAMAGE_VIEW_ROW)
-
-    local label = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    label:SetPoint("TOPLEFT", 0, 0)
-    label:SetText("Damage meter view")
-
-    local buttons = {}
-    for index, info in ipairs(views) do
-        local name = "WaynotesDamageView" .. index
-        local radio = CreateFrame("CheckButton", name, holder, "UIRadioButtonTemplate")
-        radio:SetPoint("TOPLEFT", 0, -(16 + (index - 1) * DAMAGE_VIEW_ROW))
-        local fs = _G[name .. "Text"]
-        if fs then
-            fs:SetFontObject(GameFontHighlightSmall)
-            fs:SetText(info.label)
-        end
-
-        radio:SetScript("OnClick", function()
-            ns.db.damageMeterView = info.id
-            if ns.ResetDamageMeterView then
-                ns.ResetDamageMeterView()
-            end
-            ns.Apply()
-            holder:Refresh()
-        end)
-        radio:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(info.label, 1, 1, 1)
-            GameTooltip:AddLine(info.tip, 0.9, 0.9, 0.9, true)
-            GameTooltip:AddLine("Clicking the meter title still switches views until combat starts or ends.", 0.7, 0.7, 0.7, true)
-            ns.FinishTooltip()
-        end)
-        radio:SetScript("OnLeave", GameTooltip_Hide)
-        buttons[#buttons + 1] = radio
-        buttons[radio] = info.id
-    end
-
-    function holder:Refresh()
-        local on = ns.db and ns.db.showDamageMeter and true or false
-        local selected = ns.db and ns.db.damageMeterView or "auto"
-        for _, radio in ipairs(buttons) do
-            radio:SetChecked(buttons[radio] == selected)
-            if on then
-                radio:Enable()
-            else
-                radio:Disable()
-            end
-        end
-        label:SetAlpha(on and 1 or 0.45)
-    end
-
-    addRefresher(holder)
-    return holder
-end
-
 local function openPicker(r, g, b, onChange, onCancel)
     if ColorPickerFrame.SetupColorPickerAndShow then
         ColorPickerFrame:SetupColorPickerAndShow({
@@ -1025,8 +965,6 @@ local function build(parent)
 
     local stepList = createCheck(body, "Show step list", "Shows a slim scrollable list of every step under the guide. The current step stays highlighted at the top. Hover a row for details.", "showStepList")
     optionTargets.stepList = { section = guideSection, anchor = stepList }
-    local damageMeter = createCheck(body, "Show damage meter", "Shows a damage meter in a separate window attached beneath the guide (and beneath the step list when it is shown). Tracks you, your group, and pets, with class icons and class colors. Click the title to switch between current and overall, hover a row for a spell breakdown. More damage meter options are in the Tracker section.", "showDamageMeter")
-
     local autoProgress = createCheck(body, "Auto-progress", "Advances the guide when you finish a step. Turn this off to stay on a step until you press Next.", "autoProgress")
     local hardcore = createCheck(body, "Hardcore steps", "Follows the hardcore branch of a guide and hides the softcore branch.", "hardcoreGuide")
     local offStep = createCheck(body, "Suggest jump on other-step progress", "When you kill or advance an objective that belongs to another step in the active guide, shows a notice at the bottom-right of the guide. Click it to jump there, or right-click (or the x) to dismiss. Shift-right-click disables suggestions.", "promptOffStepJump")
@@ -1055,8 +993,6 @@ local function build(parent)
         placeIn(guideStatus, body, y)
         y = y - 40
         placeCheck(stepList, body, y)
-        y = y - 28
-        placeCheck(damageMeter, body, y)
         y = y - 28
         placeCheck(autoProgress, body, y)
         y = y - 28
@@ -1096,32 +1032,6 @@ local function build(parent)
     local guidePercent = createCheck(body, "Show guide progress", "Shows how far you are through the current guide as a percentage in the tracker header.", "showGuidePercent")
     placeCheck(guidePercent, body, y)
     y = y - 30
-
-    -- "Show step list" and "Show damage meter" live at the top of the Guide section.
-    local damageView = createDamageView(body)
-    optionTargets.damageMeter = { section = trackerSection, anchor = damageView }
-    placeIn(damageView, body, y)
-    y = y - (damageView:GetHeight() + 10)
-
-    local damageGroup = createCheck(body, "Damage meter only in a group", "Hides the damage meter while you are not in a party or raid, and shows it when you join one.", "damageMeterGroupOnly")
-    placeCheck(damageGroup, body, y)
-    y = y - 30
-
-    local damageDungeonReset = createCheck(body, "Reset damage meter on dungeon enter", "Clears the damage meter when you enter a dungeon so the run starts from a clean slate.", "damageMeterResetOnDungeonEnter")
-    placeCheck(damageDungeonReset, body, y)
-    y = y - 30
-
-    local damageRow = createSlider(body, "Damage meter row height", "Height of each damage meter row.", "damageMeterRowHeight", function()
-        return ns.db and ns.db.showDamageMeter
-    end, { min = 14, max = 32, step = 1, percent = false, decimals = 0, suffix = " px" })
-    placeIn(damageRow, body, y)
-    y = y - 52
-
-    local damageFont = createSlider(body, "Damage meter font size", "Size of the damage meter text.", "damageMeterFontSize", function()
-        return ns.db and ns.db.showDamageMeter
-    end, { min = 8, max = 20, step = 1, percent = false, decimals = 0, suffix = " pt" })
-    placeIn(damageFont, body, y)
-    y = y - 52
 
     local trackerScale = createSlider(body, "Tracker scale", "Zooms the whole tracker, including the text. 120% is a bit larger than a standard quest tracker.", "trackerScale", function()
         return trackerOn()
@@ -1335,37 +1245,6 @@ local function build(parent)
     y = y - 52
     finishSection(fadeSection, y)
 
-    do -- scoped so these locals do not count toward the function's local cap
-    local damageFadeSection = createSection(parent, "damageFade", "Damage meter visibility", true)
-    body = damageFadeSection.body
-    y = -SECTION_PAD
-
-    local function meterOn()
-        return ns.db and ns.db.showDamageMeter
-    end
-
-    local damageHover = createCheck(body, "Fade unless the cursor is over the damage meter", "Dims the damage meter until you mouse over it. This is separate from the guide's fade.", "damageFadeUnlessHover")
-    placeCheck(damageHover, body, y)
-    y = y - 30
-
-    local damageIdle = createSlider(body, "Idle visibility", "How visible the damage meter is while the cursor is somewhere else.", "damageIdleAlpha", function()
-        return meterOn() and ns.db.damageFadeUnlessHover
-    end)
-    placeIn(damageIdle, body, y)
-    y = y - 52
-
-    local damageCombat = createCheck(body, "Fade while in combat", "Caps the damage meter's visibility while you are in combat. This is separate from the guide's combat fade.", "damageFadeInCombat")
-    placeCheck(damageCombat, body, y)
-    y = y - 30
-
-    local damageCombatAlpha = createSlider(body, "Combat visibility", "Visibility of the damage meter during combat.", "damageCombatAlpha", function()
-        return meterOn() and ns.db.damageFadeInCombat
-    end)
-    placeIn(damageCombatAlpha, body, y)
-    y = y - 52
-    finishSection(damageFadeSection, y)
-    end
-
     local otherSection = createSection(parent, "other", "Other frames", true)
     body = otherSection.body
     y = -SECTION_PAD
@@ -1510,7 +1389,7 @@ local function scrollToTarget(targetKey)
     scrollWatcher:Show()
 end
 
--- target: optional key ("stepList", "damageMeter") to scroll to once opened.
+-- target: optional key ("stepList") to scroll to once opened.
 function ns.OpenOptions(target)
     ns.InitDB()
     ns.db.acknowledged = true

@@ -1455,6 +1455,10 @@ do
         if State.corpse.layout then
             State.corpse.layout()
         end
+        -- No active guide: the tracker is header-only, so size it to the strips.
+        if State.guideCollapsed and State.fitCollapsed then
+            State.fitCollapsed()
+        end
     end
 
     local function shortTaxiName(name)
@@ -2648,12 +2652,6 @@ do
     end
 
     function updateNavStrip()
-        if State.guideCollapsed then
-            if strip:IsShown() or (State.nav.chrome or 0) > 0 then
-                showNav(false)
-            end
-            return
-        end
         local dest = ns.NavTarget and ns.NavTarget()
         local showUI = tracker:IsShown() and dest ~= nil
         if not showUI then
@@ -3941,12 +3939,6 @@ do
     end
 
     local function updateCorpseStrip()
-        if State.guideCollapsed then
-            if strip:IsShown() or (State.corpse.chrome or 0) > 0 then
-                showCorpse(false)
-            end
-            return
-        end
         local enabled = not ns.db or ns.db.showCorpseTracker ~= false
         local dest = enabled and tracker:IsShown() and resolveCorpseDest() or nil
         State.corpse.dest = dest
@@ -4220,12 +4212,6 @@ do
     end
 
     local function updateBookStrip()
-        if State.guideCollapsed then
-            if strip:IsShown() or (State.books.chrome or 0) > 0 then
-                showBook(false)
-            end
-            return
-        end
         local enabled = not ns.db or ns.db.showNearbyBooks ~= false
         local shown = enabled and tracker:IsShown()
         if shown then
@@ -4726,7 +4712,7 @@ local function restorePoint()
     tracker:SetPoint(saved.point, UIParent, saved.relativePoint or saved.point, saved.x, saved.y)
 end
 
--- context: optional "stepList" or "damageMeter". Adds a section for that
+-- context: optional "stepList". Adds a section for that
 -- panel at the top of the menu and points Options at its settings.
 function ns.OpenGuideMenu(context)
     if ns.HideNavMenu then
@@ -4762,6 +4748,67 @@ tracker:SetScript("OnDragStop", function()
         ns.PlaceGuideCog()
     end
 end)
+
+-- Docking with WayDMG (see Dock.lua). Dropping the tracker near the side of
+-- WayDMG docks it there. WayDMG docks to the tracker the same way and follows
+-- it when it resizes. Every drag path ends in StartMoving/StopMovingOrSizing,
+-- so the hooks cover the title bar, the rows, and Edit Mode. This runs before
+-- the position is saved, so the saved point is the docked one.
+do
+    local dragging = false
+
+    -- Docked windows measure against this invisible frame, not the tracker. It
+    -- covers the tracker plus the step list hanging under it, so a window
+    -- docked below sits under the lowest point of the guide.
+    local bounds = CreateFrame("Frame", "WaynotesDockBounds", UIParent)
+    bounds:EnableMouse(false)
+    ns.UpdateDockBounds = function()
+        local list = _G.WaynotesStepList
+        local lowest = (list and list:IsShown()) and list or tracker
+        bounds:ClearAllPoints()
+        -- Two opposite corners, so nothing over-constrains the frame. The
+        -- step list is as wide as the tracker, so its right edge matches.
+        bounds:SetPoint("TOPLEFT", tracker, "TOPLEFT", 0, 0)
+        bounds:SetPoint("BOTTOMRIGHT", lowest, "BOTTOMRIGHT", 0, 0)
+    end
+    ns.UpdateDockBounds()
+
+    local dock = ns.Dock and ns.Dock.Register({
+        name = "WaynotesTracker",
+        mode = "manual",
+        getFrame = function()
+            return tracker
+        end,
+        getBounds = function()
+            return bounds
+        end,
+        getDB = function()
+            return ns.db
+        end,
+        canMove = function()
+            return not InCombatLockdown()
+        end,
+        persist = function()
+            savePoint()
+            if ns.CommitTrackerPoint then
+                ns.CommitTrackerPoint()
+            end
+        end,
+    })
+    if dock then
+        hooksecurefunc(tracker, "StartMoving", function()
+            dragging = true
+            dock.Release()
+        end)
+        hooksecurefunc(tracker, "StopMovingOrSizing", function()
+            if dragging then
+                dragging = false
+                dock.Snap()
+            end
+        end)
+    end
+end
+
 local function uiCoord(frame, value)
     local uiScale = UIParent:GetEffectiveScale()
     if not value or not uiScale or uiScale == 0 then
@@ -8028,8 +8075,23 @@ local function trackerGeometryLocked()
     return next(State.parked) and true or false
 end
 
+State.fitCollapsed = function()
+    if not State.guideCollapsed or trackerGeometryLocked() then
+        return
+    end
+    -- Keep room for the bottom strips (flight timer, Go destination, corpse,
+    -- nearby books) that stay useful without a guide.
+    tracker:SetHeight(UI.HEADER_BOTTOM + 2
+        + (State.flight.chrome or 0)
+        + (State.flyRec.chrome or 0)
+        + (State.hearthRec.chrome or 0)
+        + (State.nav.chrome or 0)
+        + (State.books.chrome or 0)
+        + (State.corpse.chrome or 0))
+end
+
 -- No active guide: keep the title bar and drop the step area. A zero-height
--- frame has no rect, so the damage meter anchored under it would vanish too.
+-- frame has no rect, so anything anchored under it would vanish too.
 State.applyGuideCollapse = function()
     local collapsed = not State.editMode
         and ns.db
@@ -8073,8 +8135,7 @@ State.applyGuideCollapse = function()
     end
     State.guideCollapsed = true
     tracker:SetWidth(readTrackerWidth())
-    -- Keep room for an in-progress flight timer even with no guide open.
-    tracker:SetHeight(UI.HEADER_BOTTOM + 2 + (State.flight.chrome or 0))
+    State.fitCollapsed()
     if tracker.SetClipsChildren then
         tracker:SetClipsChildren(false)
     end
@@ -8109,21 +8170,21 @@ State.applyGuideCollapse = function()
     if State.hearthRec.strip then
         State.hearthRec.strip:Hide()
     end
-    if State.nav.strip then
-        State.nav.strip:Hide()
-    end
     if State.train.strip then
         State.train.strip:Hide()
     end
     if State.offStep.strip then
         State.offStep.strip:Hide()
     end
-    if State.corpse.strip then
-        State.corpse.strip:Hide()
+    -- Nav, corpse, and book strips keep running without a guide.
+    pcall(updateNavStrip)
+    if State.corpse.update then
+        pcall(State.corpse.update)
     end
-    if State.books.strip then
-        State.books.strip:Hide()
+    if State.books.update then
+        pcall(State.books.update)
     end
+    State.fitCollapsed()
 end
 
 local function paintRowColors()
@@ -8720,9 +8781,6 @@ State.refreshTracker = function(force)
         if ns.RefreshStepList then
             ns.RefreshStepList(true)
         end
-        if ns.RefreshDamageMeter then
-            ns.RefreshDamageMeter(true)
-        end
         return
     end
 
@@ -8819,9 +8877,6 @@ State.refreshTracker = function(force)
         if force and ns.RefreshStepList then
             ns.RefreshStepList(true)
         end
-        if force and ns.RefreshDamageMeter then
-            ns.RefreshDamageMeter(true)
-        end
         if ns.RefreshUseItemButtons then
             ns.RefreshUseItemButtons()
         end
@@ -8870,9 +8925,6 @@ State.refreshTracker = function(force)
     -- Objective text changes must not force a step-list restyle/rebuild.
     if ns.RefreshStepList then
         ns.RefreshStepList(force)
-    end
-    if force and ns.RefreshDamageMeter then
-        ns.RefreshDamageMeter(true)
     end
     if ns.RefreshUseItemButtons then
         ns.RefreshUseItemButtons()
@@ -9282,9 +9334,6 @@ function ns.SyncReplacement()
         if ns.RefreshStepList then
             ns.RefreshStepList(true)
         end
-        if ns.RefreshDamageMeter then
-            ns.RefreshDamageMeter(true)
-        end
     else
         if not State.editMode then
             tracker:Hide()
@@ -9292,9 +9341,6 @@ function ns.SyncReplacement()
         State.lastSignature = nil
         if ns.RefreshStepList then
             ns.RefreshStepList(true)
-        end
-        if ns.RefreshDamageMeter then
-            ns.RefreshDamageMeter(true)
         end
         if rxp and not ns.db.hideTracker then
             revealGuide(rxp)

@@ -2061,6 +2061,9 @@ local function markStepSkipped(guide, index)
         entry.skip = {}
     end
     entry.skip[index] = true
+    if type(entry.sticky) == "table" then
+        entry.sticky[index] = nil
+    end
 end
 
 local function stepDone(step)
@@ -2739,8 +2742,17 @@ do
         if not ident then
             return nil
         end
+        -- Host may sticky an objectives step the player started early (not only
+        -- author-marked stickies). Match those so followers see the same row.
         local function questSticky(step)
-            return step and step.sticky and scoreSyncStep(step, ident) >= 1
+            if not step or scoreSyncStep(step, ident) < 1 then
+                return false
+            end
+            if step.sticky then
+                return true
+            end
+            local when = step.when
+            return when == nil or when == "objectives"
         end
         if remoteIndex >= 1 and remoteIndex <= #guide.steps and questSticky(guide.steps[remoteIndex]) then
             return remoteIndex
@@ -3580,15 +3592,18 @@ function ns.GuideSkip(index)
     if not step then
         return
     end
+    local entry = progress(guide.id)
+    -- Read before markStepSkipped clears the player-sticky bit.
+    local userSticky = type(entry.sticky) == "table" and entry.sticky[index]
     markStepSkipped(guide, index)
     ns.__questUserMoved = true
-    local entry = progress(guide.id)
     -- Do not use GuideJump: that sets a review lock on already-complete steps
     -- and never CatchUps, so skip could park on a finished neighbor.
     reviewKey = nil
-    if step.sticky then
-        -- Stickies ride along behind the primary. Keep the current cursor unless
-        -- progress was somehow parked on the skipped sticky itself.
+    -- Author stickies and player stickies (auto-added from off-step progress)
+    -- ride along behind the primary. Keep the cursor unless it was parked on
+    -- the skipped sticky itself.
+    if step.sticky or userSticky then
         if entry.step == index then
             local hopped = neighbor(guide, index, 1)
             if hopped then
@@ -4741,7 +4756,7 @@ function ns.GuideObjectives()
     lastSyncNeedsBag = false
     local guide = activeGuide()
     if not guide then
-        -- No placeholder step. The tracker collapses and the damage meter stays.
+        -- No placeholder step. The tracker collapses.
         return {}
     end
     -- Advance past finished accepts/objectives and incomplete stickies before
@@ -4822,6 +4837,17 @@ function ns.GuideObjectives()
         waitingCache[index] = false
         return false
     end
+    local userStickies = progress(guide.id).sticky
+    if type(userStickies) == "table" then
+        for index in pairs(userStickies) do
+            if isDone(index) then
+                userStickies[index] = nil
+            end
+        end
+    end
+    local function isUserSticky(index)
+        return type(userStickies) == "table" and userStickies[index] and true or false
+    end
     -- Stickies after the primary still show when their quest is already in the
     -- log (picked up earlier), or when the primary is gated by earlier work.
     -- Stop before the next non-sticky step that can be done now.
@@ -4830,8 +4856,11 @@ function ns.GuideObjectives()
         for index = primaryIndex + 1, count do
             local step = guide.steps[index]
             if stepApplies(step) and not isDone(index) then
-                if step.sticky then
-                    if blockedPrimary or stepQuestInLog(step) then
+                local userSticky = isUserSticky(index)
+                if step.sticky or userSticky then
+                    -- Player stickies always ride along; author stickies need the
+                    -- quest in the log (unless the primary is blocked).
+                    if userSticky or blockedPrimary or stepQuestInLog(step) then
                         last = index
                     else
                         break
@@ -4914,7 +4943,7 @@ function ns.GuideObjectives()
         end
         for i = index + 1, primaryIndex - 1 do
             local step = guide.steps[i]
-            if step and stepApplies(step) and not isDone(i) and not step.sticky then
+            if step and stepApplies(step) and not isDone(i) and not step.sticky and not isUserSticky(i) then
                 return false
             end
         end
@@ -4934,7 +4963,11 @@ function ns.GuideObjectives()
         return blockedPrimary and questStepBlocks(step, primary) and true or false
     end
     local function showSticky(index, step, blockedPrimary)
-        if not step or not step.sticky or not stepApplies(step) then
+        if not step or not stepApplies(step) then
+            return false
+        end
+        local userSticky = isUserSticky(index)
+        if not step.sticky and not userSticky then
             return false
         end
         if index == primaryIndex then
@@ -4944,7 +4977,15 @@ function ns.GuideObjectives()
         if type(remoteStickies) == "table" then
             return remoteStickies[index] and true or false
         end
-        if isDone(index) or waiting(index) then
+        if isDone(index) then
+            return false
+        end
+        -- Player stickied a step they already started: keep it listed even when
+        -- pins/locale/gating would hide an author sticky.
+        if userSticky then
+            return true
+        end
+        if waiting(index) then
             return false
         end
         -- Upcoming stickies need their quest already in the log. Past stickies
@@ -4982,6 +5023,13 @@ function ns.GuideObjectives()
         if type(remoteStickies) == "table" then
             for index in pairs(remoteStickies) do
                 if type(index) == "number" and index > horizon then
+                    horizon = index
+                end
+            end
+        end
+        if type(userStickies) == "table" then
+            for index in pairs(userStickies) do
+                if type(index) == "number" and index > horizon and not isDone(index) then
                     horizon = index
                 end
             end
@@ -5625,8 +5673,6 @@ local function acquireRow(index)
             if ns.db then
                 if context == "stepList" then
                     ns.db.showStepList = false
-                elseif context == "damageMeter" then
-                    ns.db.showDamageMeter = false
                 end
                 if ns.Apply then
                     ns.Apply()
@@ -6173,10 +6219,6 @@ presentMenu = function(keepScroll)
     if sectionContext == "stepList" then
         addSection("Step list", accentR, accentG, accentB)
         addAction("disableSection", "Disable step list", true, "Disable step list", "Hides the step list. Turn it back on under Show step list in Options.")
-        addSeparator()
-    elseif sectionContext == "damageMeter" then
-        addSection("Damage meter", accentR, accentG, accentB)
-        addAction("disableSection", "Disable damage meter", true, "Disable damage meter", "Hides the damage meter. Turn it back on under Show damage meter in Options.")
         addSeparator()
     end
 
@@ -7242,6 +7284,239 @@ local function considerOffStepJump(questIds)
     end
 end
 
+-- When the player advances an objective that belongs to another step in the
+-- active guide, sticky that step so it rides along with the primary. Stored on
+-- catchUp (not a new chunk local) because Guides.lua is at the Lua local cap.
+-- Bag-only LOOT/PICK lines often never change the quest-log snap, so bag count
+-- increases are watched separately (Beast Entrails, mushrooms, etc.).
+do
+    local function pruneUserStickies(guide, entry)
+        if type(entry.sticky) ~= "table" then
+            return
+        end
+        for index in pairs(entry.sticky) do
+            local step = guide.steps[index]
+            if not step or stepDone(step) then
+                entry.sticky[index] = nil
+            end
+        end
+    end
+
+    local function markUserSticky(entry, index)
+        if type(index) ~= "number" then
+            return false
+        end
+        if type(entry.sticky) ~= "table" then
+            entry.sticky = {}
+        end
+        if entry.sticky[index] then
+            return false
+        end
+        entry.sticky[index] = true
+        return true
+    end
+
+    local function isBagCollectLine(line)
+        return type(line) == "string" and (
+            line:find("[LOOT]", 1, true)
+            or line:find("RB_LOOT_", 1, true)
+            or line:find("[PICK]", 1, true)
+            or line:find("RB_PICK_", 1, true)
+        )
+    end
+
+    local function bagCollectName(line)
+        if not isBagCollectLine(line) then
+            return nil
+        end
+        local plain = objectivePlain(line)
+        local name = plain:match("^(.-)%s*%((%d+)%)%s*$")
+        if not name then
+            return nil
+        end
+        name = strtrim(name)
+        if name == "" then
+            return nil
+        end
+        return name
+    end
+
+    local function takeBagLootSnap(guide)
+        local snap = {}
+        if not guide or type(guide.steps) ~= "table" then
+            return snap
+        end
+        for _, step in ipairs(guide.steps) do
+            local when = step.when
+            if (when == nil or when == "objectives") and type(step.details) == "table" then
+                for _, line in ipairs(step.details) do
+                    local name = bagCollectName(line)
+                    if name then
+                        local key = name:lower()
+                        if snap[key] == nil then
+                            snap[key] = itemCountByName(name)
+                        end
+                    end
+                end
+            end
+        end
+        return snap
+    end
+
+    -- Prefer the objectives step that owns the board that ticked (split quests
+    -- like 95261 entrails vs mushrooms). Fall back to nearest incomplete step.
+    local function findOffStepForQuestBoard(guide, currentIndex, questId, board)
+        if not guide or type(questId) ~= "number" then
+            return nil
+        end
+        local bestExact
+        local bestExactDist
+        local bestIndex
+        local bestDistance
+        for index, step in ipairs(guide.steps) do
+            if index ~= currentIndex and stepApplies(step) and stepHasQuest(step, questId) then
+                local when = step.when
+                if when == nil or when == "objectives" then
+                    if not stepDone(step) and questApplies(questId) then
+                        local distance = math.abs(index - currentIndex)
+                        if board and step.objective == board then
+                            if not bestExact
+                                or distance < bestExactDist
+                                or (distance == bestExactDist and index > bestExact) then
+                                bestExact = index
+                                bestExactDist = distance
+                            end
+                        elseif not bestExact then
+                            if not bestIndex
+                                or distance < bestDistance
+                                or (distance == bestDistance and index > bestIndex) then
+                                bestIndex = index
+                                bestDistance = distance
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        return bestExact or bestIndex
+    end
+
+    local function stickyFromQuestSnap(guide, entry, current, before, after)
+        if type(before) ~= "table" or type(after) ~= "table" then
+            return false
+        end
+        local added = false
+        for id, signature in pairs(after) do
+            local previous = before[id]
+            if type(previous) == "string" and previous ~= "" and signature ~= previous then
+                if not currentStepHasQuest(guide, current, id) then
+                    local beforeByBoard = {}
+                    for part in previous:gmatch("[^|]+") do
+                        local board, filled = part:match("^(%d+):(%d+):")
+                        board = tonumber(board)
+                        filled = tonumber(filled)
+                        if board and filled then
+                            beforeByBoard[board] = filled
+                        end
+                    end
+                    for part in signature:gmatch("[^|]+") do
+                        local board, filled = part:match("^(%d+):(%d+):")
+                        board = tonumber(board)
+                        filled = tonumber(filled)
+                        if board and filled and filled > (beforeByBoard[board] or 0) then
+                            local index = findOffStepForQuestBoard(guide, current, id, board)
+                            if index and markUserSticky(entry, index) then
+                                added = true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        return added
+    end
+
+    local function stickyFromBagSnap(guide, entry, current, before, after)
+        if type(before) ~= "table" or type(after) ~= "table" then
+            return false
+        end
+        local added = false
+        for index, step in ipairs(guide.steps) do
+            if index ~= current and stepApplies(step) then
+                local when = step.when
+                if (when == nil or when == "objectives") and not stepDone(step) and type(step.details) == "table" then
+                    for _, line in ipairs(step.details) do
+                        local name = bagCollectName(line)
+                        if name then
+                            local key = name:lower()
+                            local now = after[key] or 0
+                            local prev = before[key] or 0
+                            if now > prev and markUserSticky(entry, index) then
+                                added = true
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        return added
+    end
+
+    catchUp.refreshBagSnap = function()
+        local guide = activeGuide()
+        catchUp.bagSnap = takeBagLootSnap(guide)
+        catchUp.bagSnapReady = true
+    end
+
+    catchUp.considerAutoSticky = function(questIds, opts)
+        if not ns.UsingStandalone or not ns.UsingStandalone() then
+            return
+        end
+        local guide = activeGuide()
+        if not guide then
+            return
+        end
+        local entry = progress(guide.id)
+        pruneUserStickies(guide, entry)
+        local current = entry.step
+        local added = false
+        opts = type(opts) == "table" and opts or nil
+        local checkBags = opts and opts.checkBags
+        local beforeSnap = opts and opts.before
+        local afterSnap = opts and opts.after
+
+        if beforeSnap and afterSnap then
+            if stickyFromQuestSnap(guide, entry, current, beforeSnap, afterSnap) then
+                added = true
+            end
+        elseif type(questIds) == "table" then
+            for _, questId in ipairs(questIds) do
+                if not currentStepHasQuest(guide, current, questId) then
+                    local index = findOffStepForQuest(guide, current, questId)
+                    if index and markUserSticky(entry, index) then
+                        added = true
+                    end
+                end
+            end
+        end
+
+        local beforeBag = catchUp.bagSnap
+        local afterBag = takeBagLootSnap(guide)
+        if checkBags and catchUp.bagSnapReady then
+            if stickyFromBagSnap(guide, entry, current, beforeBag, afterBag) then
+                added = true
+            end
+        end
+        catchUp.bagSnap = afterBag
+        catchUp.bagSnapReady = true
+
+        if added then
+            markStepsDirty(false)
+        end
+    end
+end
+
 -- Login and loading screens report an empty quest log for a bit. Catch-up
 -- must not treat that as "abandoned / already turned in" or it permanently
 -- skips the steps the player is still on. State lives on catchUp so this
@@ -7260,6 +7535,9 @@ catchUp.resetQuestData = function(seenWorld)
     catchUp.readyOnEmpty = false
     catchUp.sawQuests = false
     catchUp.emptySince = 0
+    catchUp.bagSnap = nil
+    catchUp.bagSnapReady = false
+    catchUp.pendingBagSticky = false
     catchUp.anchorGuide = nil
     catchUp.anchorStep = nil
     if not seenWorld then
@@ -7459,8 +7737,10 @@ local function runCatchUp()
     ns.__questLogIds = nil
     local beforeSnap = catchUp.snap
     local checkOffStep = catchUp.pendingOffStep and catchUp.snapReady
+    local checkBagSticky = catchUp.pendingBagSticky
     local force = catchUp.pendingForce
     catchUp.pendingOffStep = false
+    catchUp.pendingBagSticky = false
     catchUp.pendingForce = false
     local afterSnap = takeObjectiveSnap()
     local changed = not catchUp.snapReady or not snapsEqual(beforeSnap, afterSnap)
@@ -7490,8 +7770,19 @@ local function runCatchUp()
         -- their declaration).
         ns.QueueGuideCatchUp(0.35, false, true)
     end
-    if checkOffStep and progressed and #progressed > 0 then
+    local hasProgressed = progressed and #progressed > 0
+    if checkOffStep and hasProgressed then
         considerOffStepJump(progressed)
+    end
+    if catchUp.considerAutoSticky and ((checkOffStep and (hasProgressed or changed)) or checkBagSticky) then
+        catchUp.considerAutoSticky(progressed, {
+            checkBags = checkBagSticky or (checkOffStep and lastSyncNeedsBag) or force,
+            before = beforeSnap,
+            after = afterSnap,
+        })
+    elseif catchUp.refreshBagSnap then
+        -- Keep bag baseline warm so the first off-step loot increase stickies.
+        catchUp.refreshBagSnap()
     end
     if not ready or catchUp.readyOnEmpty then
         -- Keep sampling until the log settles, and a little longer after an
@@ -7649,12 +7940,16 @@ catchUp.watcher:SetScript("OnEvent", function(_, event, name)
         -- Force the coalesced catch-up: Forever often fires QUEST_LOG before
         -- objective counts settle, so the unchanged-snap filter would skip the
         -- paint, and GetItemCount also needs a beat after DELAYED.
-        if not lastSyncNeedsBag then
-            return
-        end
+        -- Off-step bag collects (Beast Entrails while on another step) still
+        -- need a sticky check even when no LOOT line is currently shown.
         if ns.UsingStandalone and ns.UsingStandalone() then
-            queueCatchUp(catchUp.delay, false, true)
-        else
+            catchUp.pendingBagSticky = true
+            if lastSyncNeedsBag then
+                queueCatchUp(catchUp.delay, false, true)
+            else
+                queueCatchUp(catchUp.delay, false, false)
+            end
+        elseif lastSyncNeedsBag then
             markStepsDirty(false)
         end
         return

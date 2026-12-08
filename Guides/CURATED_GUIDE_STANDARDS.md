@@ -349,7 +349,7 @@ Do not use a manual step when a quest id, travel check, or grind check would wor
 | Teldrassil | 1438 | Elwynn Forest | 1429 |
 | Darkshore | 1439 | Stonetalon Mountains | 1442 |
 | Ashenvale | 1440 | Thousand Needles | 1441 |
-| Zephras (Skyborne start) | 2521 | | |
+| Zephras (Skyborne start) | 2521 | Riverglades | 2548 |
 
 ### Multiple pins
 

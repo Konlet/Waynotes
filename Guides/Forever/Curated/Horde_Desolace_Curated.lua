@@ -12,7 +12,7 @@ ns.RegisterGuide({
     faction = "Horde",
     forever = true,
     listed = true,
-    next = "horde-stranglethorn-36-37",
+    next = "horde-riverglades-36-46",
     minLevel = 34,
     maxLevel = 36,
     steps = {

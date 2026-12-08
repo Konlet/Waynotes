@@ -55,6 +55,7 @@ Guides/Forever/Curated/Alliance_Feralas_Curated.lua
 Guides/Forever/Curated/Alliance_Hillsbrad_Curated.lua
 Guides/Forever/Curated/Alliance_Hinterlands_Curated.lua
 Guides/Forever/Curated/Alliance_LochModan_Curated.lua
+Guides/Forever/Curated/Alliance_Riverglades_Curated.lua
 Guides/Forever/Curated/Alliance_SearingGorge_Curated.lua
 Guides/Forever/Curated/Alliance_Silithus_Curated.lua
 Guides/Forever/Curated/Alliance_Stonetalon_Curated.lua
@@ -82,6 +83,7 @@ Guides/Forever/Curated/Horde_Badlands_Curated.lua
 Guides/Forever/Curated/Horde_Dustwallow_Curated.lua
 Guides/Forever/Curated/Horde_Stranglethorn_Curated.lua
 Guides/Forever/Curated/Horde_SwampOfSorrows_Curated.lua
+Guides/Forever/Curated/Horde_Riverglades_Curated.lua
 Guides/Forever/Curated/Horde_Tanaris_Curated.lua
 Guides/Forever/Curated/Horde_Feralas_Curated.lua
 Guides/Forever/Curated/Horde_Hinterlands_Curated.lua
@@ -100,9 +102,9 @@ Guides/Forever/Curated/Items_NightWatchmansTorch_Curated.lua
 Guides/Forever/Curated/Items_CozySleepingBag_Curated.lua
 ReplaceGuide.lua
 UseItems.lua
+Dock.lua
 Replace.lua
 EditMode.lua
 StepList.lua
-DamageMeter.lua
 Minimap.lua
 Options.lua

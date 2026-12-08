@@ -27,6 +27,11 @@ local ticker
 local dropdown
 local broadcastPending
 local combatBroadcastPending
+local combatStartedAt
+local pruneStallUntil = 0
+local pendingFollowApply
+-- Time after combat ends for deferred peer messages to arrive before pruning.
+local COMBAT_PRUNE_GRACE = BROADCAST_INTERVAL * 2
 -- Let Guides.lua's dirty coalesce refresh lastSync* before we encode.
 local BROADCAST_COALESCE = 0.15
 -- Ability reagents / ammo / thrown fire BAG_UPDATE often. Never encode that fast.
@@ -144,8 +149,17 @@ local function notifyUI()
     end
 end
 
+local function inCombat()
+    return InCombatLockdown and InCombatLockdown() and true or false
+end
+
+-- Addon events are deferred during combat, so peer timestamps cannot be
+-- trusted until the backlog drains. Stall the staleness check until then.
 local function prunePeers()
     local now = GetTime and GetTime() or 0
+    if inCombat() or now < pruneStallUntil then
+        return false
+    end
     local changed = false
     for name, peer in pairs(peers) do
         if (now - (peer.at or 0)) > PEER_TTL then
@@ -761,7 +775,48 @@ local function onAddonMessage(prefix, message, _, sender)
     end
     if followName and samePlayer(followName, sender) then
         followName = sender
+        if inCombat() then
+            -- Peer data is recorded above; apply the newest state after combat.
+            pendingFollowApply = true
+            return
+        end
+        pendingFollowApply = false
         applyFollowState(guideId, step, sender, quests, questSig, stickies, stickySig, progress, progressSig, identity)
+    end
+end
+
+local function combatEnded()
+    local now = GetTime and GetTime() or 0
+    -- Credit the time spent in combat so peers are not aged out by the stall.
+    if combatStartedAt then
+        local delta = now - combatStartedAt
+        if delta > 0 then
+            for _, peer in pairs(peers) do
+                peer.at = (peer.at or now) + delta
+            end
+        end
+        combatStartedAt = nil
+    end
+    pruneStallUntil = now + COMBAT_PRUNE_GRACE
+    if pendingFollowApply then
+        pendingFollowApply = false
+        if followName then
+            local peer = peers[followName]
+            if peer then
+                applyFollowState(
+                    peer.guideId,
+                    peer.step,
+                    followName,
+                    peer.quests,
+                    peer.questSig,
+                    peer.stickies,
+                    peer.stickySig,
+                    peer.progress,
+                    peer.progressSig,
+                    peer.identity
+                )
+            end
+        end
     end
 end
 
@@ -932,6 +987,7 @@ events:RegisterEvent("QUEST_TURNED_IN")
 events:RegisterEvent("UNIT_QUEST_LOG_CHANGED")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
         registerPrefix()
@@ -939,7 +995,12 @@ events:SetScript("OnEvent", function(_, event, ...)
         pulse()
         return
     end
+    if event == "PLAYER_REGEN_DISABLED" then
+        combatStartedAt = GetTime and GetTime() or 0
+        return
+    end
     if event == "PLAYER_REGEN_ENABLED" then
+        combatEnded()
         if combatBroadcastPending then
             combatBroadcastPending = false
             scheduleBroadcast(BROADCAST_COALESCE)

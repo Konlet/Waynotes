@@ -388,6 +388,14 @@ local function commitPoint(tracker)
     end
 end
 
+-- Lets the docking code save where the tracker ended up for this layout.
+function ns.CommitTrackerPoint()
+    local tracker = _G.WaynotesTracker
+    if tracker then
+        commitPoint(tracker)
+    end
+end
+
 local function showSelection()
     hideSettings()
     if not selection then
