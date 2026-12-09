@@ -1233,19 +1233,46 @@ local function objectiveListed(step, line)
         return true
     end
     local names = authoredObjectiveNames(step)
-    if #names == 0 then
-        return true
-    end
     local live = objectiveTokens(line)
     for _, name in ipairs(names) do
         if tokensCover(live, objectiveTokens(name)) then
             return true
         end
     end
+    -- Explicit details on another step that shares this quest own the line.
+    -- Never duplicate it here, including via the group-count fallback below.
+    local guide = activeGuide()
+    if guide and type(guide.steps) == "table" and type(step.quests) == "table" then
+        local questSet = {}
+        for _, id in ipairs(step.quests) do
+            questSet[id] = true
+        end
+        for _, other in ipairs(guide.steps) do
+            if other ~= step and type(other.quests) == "table" then
+                local shares = false
+                for _, id in ipairs(other.quests) do
+                    if questSet[id] then
+                        shares = true
+                        break
+                    end
+                end
+                if shares then
+                    for _, name in ipairs(authoredObjectiveNames(other)) do
+                        if tokensCover(live, objectiveTokens(name)) then
+                            return false
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if #names == 0 then
+        return true
+    end
     -- Group counts like "[PICK]Injured Druid[/] (7)" hide per-NPC heal/kill
     -- rows ("Neyasteel Mossmender 1/1") that are the real progress while the
     -- meta "0/7 Injured Druids healed" line stays stuck. Keep those live n/m
-    -- rows whenever the step authored a (N) count.
+    -- rows whenever the step authored a (N) count and no other step claimed them.
     if type(step.details) == "table" then
         local plain = objectivePlain(line)
         if plain:match("%d+%s*/%s*%d+") then

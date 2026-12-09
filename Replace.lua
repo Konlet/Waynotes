@@ -7634,6 +7634,9 @@ local function badgeFontSize(main, number)
     if number >= 100 then
         return main and 8 or 7
     end
+    if number >= 10 then
+        return main and 11 or 10
+    end
     return main and 12 or 11
 end
 
@@ -7814,13 +7817,10 @@ local function layout(items, resetScroll)
         styleBadge(row.badge, br, bg, bb)
         local badgeNumber, badgeText = badgeLabel(item, index)
         RG.applyFont(row.badge.text, badgeFontSize(main, badgeNumber), "OUTLINE")
+        -- Center without SetAllPoints: a fixed width + SetWordWrap(false)
+        -- turns tight two-digit numbers (e.g. 24) into "..." on 18px badges.
         row.badge.text:ClearAllPoints()
-        row.badge.text:SetAllPoints(row.badge)
-        row.badge.text:SetJustifyH("CENTER")
-        row.badge.text:SetJustifyV("MIDDLE")
-        if row.badge.text.SetWordWrap then
-            row.badge.text:SetWordWrap(false)
-        end
+        row.badge.text:SetPoint("CENTER", row.badge, "CENTER", 0, 0)
         row.badge.text:SetText(badgeText)
         row.badge.stepIndex = item.stepIndex
         row.badge.sticky = item.sticky
@@ -8276,12 +8276,7 @@ end
         frame:SetSize(22, 22)
         frame:SetBackdrop(BADGE)
         frame.text = frame:CreateFontString(nil, "OVERLAY")
-        frame.text:SetAllPoints()
-        frame.text:SetJustifyH("CENTER")
-        frame.text:SetJustifyV("MIDDLE")
-        if frame.text.SetWordWrap then
-            frame.text:SetWordWrap(false)
-        end
+        frame.text:SetPoint("CENTER", 0, 0)
         RG.applyFont(frame.text, 12, "OUTLINE")
         frame:EnableMouse(true)
         frame:SetScript("OnEnter", function(self)
