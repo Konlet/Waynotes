@@ -6602,17 +6602,42 @@ catchUp.watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 
 local function objectiveParts(id)
     local parts = {}
+    local function push(board, filled, need, finished, text)
+        filled = tonumber(filled) or 0
+        need = tonumber(need) or 0
+        -- Forever sometimes leaves numFulfilled stale while the leaderboard
+        -- text already shows "Name slain: 3/10". Prefer the live n/m text.
+        if type(text) == "string" then
+            local a, b = text:match("(%d+)%s*/%s*(%d+)")
+            a, b = tonumber(a), tonumber(b)
+            if a and b and b > 0 then
+                filled, need = a, b
+            end
+        end
+        if finished and need < 1 then
+            filled, need = 1, 1
+        elseif finished and need > 0 and filled < need then
+            filled = need
+        end
+        parts[#parts + 1] = string.format(
+            "%d:%d:%d:%s",
+            board,
+            filled,
+            need,
+            finished and "1" or "0"
+        )
+    end
     if C_QuestLog and C_QuestLog.GetQuestObjectives then
         local ok, list = pcall(C_QuestLog.GetQuestObjectives, id)
         if ok and type(list) == "table" then
             for index, info in ipairs(list) do
                 if type(info) == "table" then
-                    parts[#parts + 1] = string.format(
-                        "%d:%d:%d:%s",
+                    push(
                         index,
-                        tonumber(info.numFulfilled) or 0,
-                        tonumber(info.numRequired) or 0,
-                        info.finished and "1" or "0"
+                        info.numFulfilled,
+                        info.numRequired,
+                        info.finished and true or false,
+                        info.text
                     )
                 end
             end
@@ -6638,13 +6663,7 @@ local function objectiveParts(id)
             local boards = GetNumQuestLeaderBoards(index) or 0
             for board = 1, boards do
                 local text, _, finished = GetQuestLogLeaderBoard(board, index)
-                local filled, need = 0, 0
-                if type(text) == "string" then
-                    local a, b = text:match("(%d+)%s*/%s*(%d+)")
-                    filled = tonumber(a) or 0
-                    need = tonumber(b) or 0
-                end
-                parts[#parts + 1] = string.format("%d:%d:%d:%s", board, filled, need, finished and "1" or "0")
+                push(board, 0, 0, finished and true or false, text)
             end
             break
         end
@@ -6867,24 +6886,34 @@ local function progressedQuestIds(before, after)
     if type(before) ~= "table" or type(after) ~= "table" then
         return list
     end
+    local function boardFilled(signature)
+        local byBoard = {}
+        if type(signature) ~= "string" then
+            return byBoard
+        end
+        for part in signature:gmatch("[^|]+") do
+            local board, filled, need, finished = part:match("^(%d+):(%d+):(%d+):(%d+)")
+            board = tonumber(board)
+            filled = tonumber(filled) or 0
+            need = tonumber(need) or 0
+            if board then
+                if finished == "1" and need < 1 then
+                    filled = 1
+                elseif finished == "1" and need > 0 and filled < need then
+                    filled = need
+                end
+                byBoard[board] = filled
+            end
+        end
+        return byBoard
+    end
     for id, signature in pairs(after) do
         local previous = before[id]
         if type(previous) == "string" and previous ~= "" and signature ~= previous then
+            local beforeByBoard = boardFilled(previous)
             local gained = false
-            local beforeByBoard = {}
-            for part in previous:gmatch("[^|]+") do
-                local board, filled = part:match("^(%d+):(%d+):")
-                board = tonumber(board)
-                filled = tonumber(filled)
-                if board and filled then
-                    beforeByBoard[board] = filled
-                end
-            end
-            for part in signature:gmatch("[^|]+") do
-                local board, filled = part:match("^(%d+):(%d+):")
-                board = tonumber(board)
-                filled = tonumber(filled)
-                if board and filled and filled > (beforeByBoard[board] or 0) then
+            for board, filled in pairs(boardFilled(signature)) do
+                if filled > (beforeByBoard[board] or 0) then
                     gained = true
                     break
                 end
@@ -7428,6 +7457,55 @@ do
         return bestExact or bestIndex
     end
 
+    -- Accept / turn-in steps list quest ids but do not own kill boards. Only the
+    -- active objectives step for that board counts as on-step progress.
+    local function currentOwnsBoard(guide, currentIndex, questId, board)
+        local step = guide and guide.steps and guide.steps[currentIndex]
+        if not step or not stepHasQuest(step, questId) then
+            return false
+        end
+        local when = step.when
+        if when ~= nil and when ~= "objectives" then
+            return false
+        end
+        if step.objective then
+            return step.objective == board
+        end
+        if type(board) == "number" then
+            for index, other in ipairs(guide.steps) do
+                if index ~= currentIndex and stepApplies(other) and stepHasQuest(other, questId) then
+                    local otherWhen = other.when
+                    if (otherWhen == nil or otherWhen == "objectives") and other.objective == board then
+                        return false
+                    end
+                end
+            end
+        end
+        return true
+    end
+
+    local function boardFilledMap(signature)
+        local byBoard = {}
+        if type(signature) ~= "string" then
+            return byBoard
+        end
+        for part in signature:gmatch("[^|]+") do
+            local board, filled, need, finished = part:match("^(%d+):(%d+):(%d+):(%d+)")
+            board = tonumber(board)
+            filled = tonumber(filled) or 0
+            need = tonumber(need) or 0
+            if board then
+                if finished == "1" and need < 1 then
+                    filled = 1
+                elseif finished == "1" and need > 0 and filled < need then
+                    filled = need
+                end
+                byBoard[board] = filled
+            end
+        end
+        return byBoard
+    end
+
     local function stickyFromQuestSnap(guide, entry, current, before, after)
         if type(before) ~= "table" or type(after) ~= "table" then
             return false
@@ -7436,25 +7514,12 @@ do
         for id, signature in pairs(after) do
             local previous = before[id]
             if type(previous) == "string" and previous ~= "" and signature ~= previous then
-                if not currentStepHasQuest(guide, current, id) then
-                    local beforeByBoard = {}
-                    for part in previous:gmatch("[^|]+") do
-                        local board, filled = part:match("^(%d+):(%d+):")
-                        board = tonumber(board)
-                        filled = tonumber(filled)
-                        if board and filled then
-                            beforeByBoard[board] = filled
-                        end
-                    end
-                    for part in signature:gmatch("[^|]+") do
-                        local board, filled = part:match("^(%d+):(%d+):")
-                        board = tonumber(board)
-                        filled = tonumber(filled)
-                        if board and filled and filled > (beforeByBoard[board] or 0) then
-                            local index = findOffStepForQuestBoard(guide, current, id, board)
-                            if index and markUserSticky(entry, index) then
-                                added = true
-                            end
+                local beforeByBoard = boardFilledMap(previous)
+                for board, filled in pairs(boardFilledMap(signature)) do
+                    if filled > (beforeByBoard[board] or 0) and not currentOwnsBoard(guide, current, id, board) then
+                        local index = findOffStepForQuestBoard(guide, current, id, board)
+                        if index and markUserSticky(entry, index) then
+                            added = true
                         end
                     end
                 end

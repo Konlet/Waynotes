@@ -1083,12 +1083,12 @@ local function build(parent)
     placeCheck(corpseTracker, body, y)
     y = y - 30
 
-    local nearbyBooks = createCheck(body, "Nearby library books", "When an undiscovered library book is within 300 yards, plays a sound and shows a note with distance and a direction arrow at the bottom of the guide. Not triggered while you are flying.", "showNearbyBooks")
+    local nearbyBooks = createCheck(body, "Nearby library books", "When an undiscovered library book is within 100 yards, plays a sound and shows a note with distance and a direction arrow at the bottom of the guide. Not triggered while you are flying.", "showNearbyBooks")
     placeCheck(nearbyBooks, body, y)
     y = y - 36
 
     local bookClearRange = { min = 100, max = 5000, step = 50, percent = false, decimals = 0, suffix = " yd" }
-    local bookClear = createSlider(body, "Library book notice range", "Once the library book note is showing, it is removed when you move farther than this from the book. Default 500 yards.", "nearbyBookClearYards", function()
+    local bookClear = createSlider(body, "Library book notice range", "Once the library book note is showing, it is removed when you move farther than this from the book. Default 150 yards.", "nearbyBookClearYards", function()
         return ns.db and ns.db.showNearbyBooks ~= false
     end, bookClearRange)
     placeIn(bookClear, body, y)

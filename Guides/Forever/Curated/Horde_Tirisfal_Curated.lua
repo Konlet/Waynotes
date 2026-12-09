@@ -341,6 +341,7 @@ ns.RegisterGuide({
             y = 61.8,
             quest = 6395,
             sticky = true,
+            objective = 1,
             when = "objectives",
             details = {
                 "[LOOT]Samuel's Remains[/] (1)",
@@ -384,9 +385,10 @@ ns.RegisterGuide({
             x = 31.2,
             y = 65.1,
             quest = 6395,
+            objective = 2,
             when = "objectives",
             details = {
-                "Samuel's Remains",
+                "Samuel's Remains Buried",
             },
         },
         {

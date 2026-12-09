@@ -19,7 +19,7 @@ local UI = {
     TRAIN_NOTICE = 22,
     CORPSE_STRIP = 28,
     BOOK_STRIP = 28,
-    BOOK_NEAR_YARDS = 300,
+    BOOK_NEAR_YARDS = 100,
     BOOK_SCAN_SECONDS = 1,
     GLOW_MAX_SPREAD = 16,
     PI2 = math.pi * 2,
@@ -4174,7 +4174,7 @@ do
         -- Books already showing stay until the player passes the clear
         -- distance; new books only trigger within BOOK_NEAR_YARDS and never
         -- while flying or dead.
-        local clearYards = tonumber(ns.db and ns.db.nearbyBookClearYards) or 500
+        local clearYards = tonumber(ns.db and ns.db.nearbyBookClearYards) or 150
         local triggerYards = math.min(UI.BOOK_NEAR_YARDS, clearYards)
         local flying = (IsFlying and IsFlying()) or (UnitOnTaxi and UnitOnTaxi("player"))
         -- No book recommendations while dead (ghost or corpse run).
