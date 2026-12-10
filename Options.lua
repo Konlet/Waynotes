@@ -158,14 +158,18 @@ local function createCheck(parent, text, tooltip, key)
     end
 
     function box:Refresh()
-        self:SetChecked(ns.db[key] and true or false)
+        local value = ns.db and ns.db[key]
+        if value == nil and ns.defaults and ns.defaults[key] ~= nil then
+            value = ns.defaults[key]
+        end
+        self:SetChecked(value and true or false)
     end
 
     addRefresher(box)
     return box
 end
 
-local ACCENT = { 0.808, 0.482, 1 }
+local ACCENT = { 1.00, 0.82, 0.00 }
 local LOGO = "Interface\\AddOns\\Waynotes\\logo"
 local HEADER_HEIGHT = 58
 local SECTION_PAD = 10
@@ -185,7 +189,7 @@ local function createPageHeader(parent)
     wash:SetPoint("TOPLEFT", 0, 0)
     wash:SetPoint("BOTTOMRIGHT", 0, 4)
     wash:SetTexture("Interface\\BUTTONS\\WHITE8X8")
-    wash:SetVertexColor(0.12, 0.08, 0.18, 0.55)
+    wash:SetVertexColor(0.14, 0.12, 0.08, 0.55)
 
     local accent = holder:CreateTexture(nil, "ARTWORK")
     accent:SetHeight(2)
@@ -216,7 +220,7 @@ local function createPageHeader(parent)
     subtitle:SetPoint("RIGHT", holder, "RIGHT", -16, 0)
     subtitle:SetJustifyH("LEFT")
     subtitle:SetText("Guides, tracker, and appearance.")
-    subtitle:SetTextColor(0.78, 0.78, 0.82)
+    subtitle:SetTextColor(0.78, 0.76, 0.70)
 
     return holder
 end
@@ -239,7 +243,7 @@ local function createSection(parent, key, title, defaultCollapsed)
     local bg = header:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetTexture("Interface\\BUTTONS\\WHITE8X8")
-    bg:SetVertexColor(0.16, 0.11, 0.24, 0.72)
+    bg:SetVertexColor(0.18, 0.16, 0.10, 0.72)
 
     local stripe = header:CreateTexture(nil, "ARTWORK")
     stripe:SetWidth(3)
@@ -264,7 +268,7 @@ local function createSection(parent, key, title, defaultCollapsed)
     local label = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetPoint("LEFT", chevron, "RIGHT", 6, 0)
     label:SetText(title)
-    label:SetTextColor(0.94, 0.9, 1)
+    label:SetTextColor(0.96, 0.93, 0.82)
 
     local hover = header:CreateTexture(nil, "HIGHLIGHT")
     hover:SetAllPoints()
@@ -280,7 +284,7 @@ local function createSection(parent, key, title, defaultCollapsed)
     bodyBg:SetPoint("TOPLEFT", 0, 0)
     bodyBg:SetPoint("BOTTOMRIGHT", 0, 0)
     bodyBg:SetTexture("Interface\\BUTTONS\\WHITE8X8")
-    bodyBg:SetVertexColor(0.08, 0.06, 0.12, 0.35)
+    bodyBg:SetVertexColor(0.09, 0.08, 0.05, 0.35)
 
     section.header = header
     section.body = body
@@ -683,7 +687,7 @@ local function createProfiles(parent)
     hint:SetPoint("TOPLEFT", 0, -16)
     hint:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
     hint:SetJustifyH("LEFT")
-    hint:SetText("Save all current addon options. Choose a saved profile from the menu to restore them.")
+    hint:SetText("Save all current addon options. Profiles are account-wide; loading one applies to the active settings scope.")
 
     local edit = CreateFrame("EditBox", "WaynotesProfileName", holder, "InputBoxTemplate")
     edit:SetSize(200, 20)
@@ -717,7 +721,8 @@ local function createProfiles(parent)
     UIDropDownMenu_SetWidth(dropdown, 184)
     UIDropDownMenu_JustifyText(dropdown, "LEFT")
     UIDropDownMenu_Initialize(dropdown, function()
-        local profiles = ns.db and ns.db.profiles or {}
+        local global = ns.GlobalDB and ns.GlobalDB() or ns.db
+        local profiles = global and global.profiles or {}
         if #profiles == 0 then
             local info = UIDropDownMenu_CreateInfo()
             info.text = "No saved profiles"
@@ -731,7 +736,7 @@ local function createProfiles(parent)
             local info = UIDropDownMenu_CreateInfo()
             info.text = name
             info.value = name
-            info.checked = ns.db.activeProfile == name
+            info.checked = ns.db and ns.db.activeProfile == name
             info.func = function(button)
                 local picked = button and button.value or name
                 ns.LoadProfile(picked)
@@ -851,6 +856,39 @@ end
 
 local function finishSection(section, y)
     section:SetContentHeight(math.abs(y) + SECTION_PAD)
+end
+
+local function createCharacterScope(parent)
+    checkCount = checkCount + 1
+    local name = "WaynotesCheck" .. checkCount
+    local box = CreateFrame("CheckButton", name, parent, "UICheckButtonTemplate")
+    local fs = _G[name .. "Text"]
+    if fs then
+        fs:SetFontObject(GameFontHighlight)
+        fs:SetText("Character-specific settings")
+    end
+
+    box:SetScript("OnClick", function(self)
+        if not ns.SetCharacterSettings then
+            return
+        end
+        ns.SetCharacterSettings(self:GetChecked() and true or false)
+    end)
+
+    box:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Character-specific settings", 1, 1, 1)
+        GameTooltip:AddLine("Off by default: options are shared by every character on this account. Turn on to give this character its own copy of the options below. Saved profiles and learned flight times stay account-wide.", 0.9, 0.9, 0.9, true)
+        ns.FinishTooltip()
+    end)
+    box:SetScript("OnLeave", GameTooltip_Hide)
+
+    function box:Refresh()
+        self:SetChecked(ns.UsingCharacterSettings and ns.UsingCharacterSettings() or false)
+    end
+
+    addRefresher(box)
+    return box
 end
 
 local function build(parent)
@@ -1129,6 +1167,10 @@ local function build(parent)
     placeIn(themes, body, y)
     y = y - 52
 
+    local characterScope = createCharacterScope(body)
+    placeCheck(characterScope, body, y)
+    y = y - 30
+
     local colors = createColors(body)
     placeIn(colors, body, y)
     y = y - 204
@@ -1392,7 +1434,13 @@ end
 -- target: optional key ("stepList") to scroll to once opened.
 function ns.OpenOptions(target)
     ns.InitDB()
-    ns.db.acknowledged = true
+    local global = ns.GlobalDB and ns.GlobalDB() or ns.db
+    if global then
+        global.acknowledged = true
+    end
+    if ns.db then
+        ns.db.acknowledged = true
+    end
     if type(target) == "string" and optionTargets[target] then
         scrollToTarget(target)
     else
@@ -1427,7 +1475,7 @@ SlashCmdList.WAYNOTES = function(message)
     local command = string.lower(text)
     if command == "reset" then
         ns.Reset()
-        DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes|r options reset.")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r options reset.")
         return
     end
     if command == "mapdebug" then
@@ -1455,7 +1503,7 @@ SlashCmdList.WAYNOTES = function(message)
         end
         local guide = ns.RecommendedGuide()
         if not guide then
-            DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes|r No recommended guide for this character.")
+            DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r No recommended guide for this character.")
             return
         end
         if ns.GuideSelect then
@@ -1494,7 +1542,7 @@ SlashCmdList.WAYNOTES = function(message)
         return
     end
     if command == "help" then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes|r /waynotes guides, /waynotes recommend, /waynotes guide <id>, /waynotes step <n>, /waynotes next, /waynotes back, /waynotes sync [name|off], /waynotes fly, /waynotes aim, /waynotes aimlog, /waynotes perf [seconds] [spikeMs]")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r /waynotes guides, /waynotes recommend, /waynotes guide <id>, /waynotes step <n>, /waynotes next, /waynotes back, /waynotes sync [name|off], /waynotes fly, /waynotes aim, /waynotes aimlog, /waynotes perf [seconds] [spikeMs]")
         return
     end
     if command == "fly" or command == "flydebug" then

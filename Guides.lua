@@ -26,7 +26,7 @@ local inferDungeon
 
 local function say(text)
     if DEFAULT_CHAT_FRAME then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes|r " .. text)
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r " .. text)
     end
 end
 
@@ -1079,7 +1079,7 @@ do
                 local name = plain:match("^(.-)%s*%(%d+%)%s*$")
                 if not name then
                     -- Named kills / rescues without a count still track against the
-                    -- quest log ("Kill Farmer Getz" â†” "Farmer Getz slain: 0/1").
+                    -- quest log ("Kill Farmer Getz" ? "Farmer Getz slain: 0/1").
                     name = plain:match("^[Kk]ill%s+(.+)$")
                         or plain:match("^[Ss]lay%s+(.+)$")
                         or plain:match("^[Rr]escue%s+(.+)$")
@@ -1550,7 +1550,7 @@ stepApplies = function(step)
     return true
 end
 
--- Next ". " sentence break. Periods inside [TAG]â€¦[/] or |câ€¦|r do not count
+-- Next ". " sentence break. Periods inside [TAG]…[/] or |c…|r do not count
 -- (e.g. [ENEMY]Venture Co. Loggers[/], [ENEMY]Mr. Smite[/]).
 local function findSentenceBreak(text)
     local i = 1
@@ -2004,23 +2004,23 @@ local function grindProgressLine(step)
     local cur = UnitXP and UnitXP("player") or 0
     local maxXp = UnitXPMax and UnitXPMax("player") or 0
     if grindStepDone(step) then
-        return string.format("Level %d Â· done", target)
+        return string.format("Level %d · done", target)
     end
     if level < target then
         if type(maxXp) == "number" and maxXp > 0 then
-            return string.format("Level %d Â· %d/%d XP (to %d)", level, cur, maxXp, target)
+            return string.format("Level %d · %d/%d XP (to %d)", level, cur, maxXp, target)
         end
         return string.format("Level %d (to %d)", level, target)
     end
     local threshold = grindXpThreshold(step, maxXp)
     if not threshold then
-        return string.format("Level %d Â· done", target)
+        return string.format("Level %d · done", target)
     end
     local goal = math.floor(threshold + 0.5)
     if type(maxXp) == "number" and maxXp > 0 then
-        return string.format("Level %d Â· %d/%d XP", level, cur, goal)
+        return string.format("Level %d · %d/%d XP", level, cur, goal)
     end
-    return string.format("Level %d Â· %d XP", level, goal)
+    return string.format("Level %d · %d XP", level, goal)
 end
 
 -- True when every applicable quest-gated step in a linked guide is finished.
@@ -3790,7 +3790,7 @@ local function detailCovers(longKey, shortKey)
     end
     -- Short is covered only when every short token appears in long.
     -- A 75% overlap was collapsing sibling objectives that share boilerplate
-    -- ("Attack Plan â€¦ destroyed", "Shut off â€¦ Valve", "Visit â€¦ Raptor Nest").
+    -- ("Attack Plan … destroyed", "Shut off … Valve", "Visit … Raptor Nest").
     if shared ~= #shortWords then
         return false
     end
@@ -3848,7 +3848,7 @@ local function isTalkDetail(text)
     return plain:match("^[Tt]alk to%s+") ~= nil or plain:match("^[Ss]peak with%s+") ~= nil
 end
 
--- Quest-log titles for filtering authored "Turn in [QUEST]â€¦[/]" detail lines.
+-- Quest-log titles for filtering authored "Turn in [QUEST]…[/]" detail lines.
 -- Rebuilt once per presentation pass (buildItem / step list).
 -- `reliable` is false when the log has rows but no titles could be resolved, so
 -- callers can fail open instead of blanking every turn-in line.
@@ -3866,7 +3866,7 @@ local function normalizeQuestTitle(title)
         return nil
     end
     title = title:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-    -- Curly / typographic apostrophes â†’ ASCII so authored tags match the log.
+    -- Curly / typographic apostrophes ? ASCII so authored tags match the log.
     title = title:gsub("\226\128[\152-\155]", "'")
     title = strtrim(title)
     if title == "" then
@@ -3994,8 +3994,8 @@ local function formatTurnInQuests(names)
     return "Turn in " .. table.concat(chunks, ", ") .. ", and " .. tag(names[#names])
 end
 
--- Drop or trim "Turn in [QUEST]â€¦[/]" lines when those quests are not in the log.
--- Leaves "Turn in to/at [FRIENDLY|PICK]â€¦" alone (no quest tags).
+-- Drop or trim "Turn in [QUEST]…[/]" lines when those quests are not in the log.
+-- Leaves "Turn in to/at [FRIENDLY|PICK]…" alone (no quest tags).
 local function filterTurnInDetail(text)
     if type(text) ~= "string" then
         return text
@@ -4345,7 +4345,7 @@ end
 
 local function remapPinXY(step, map, x, y)
     -- Curated Forever guides already store Forever percents. Classic-authored
-    -- guides (Zygor, etc.) still need Eraâ†’Forever remapping when available.
+    -- guides (Zygor, etc.) still need Era?Forever remapping when available.
     if not step.forever and ns.IsForever and ns.IsForever() and LibQuestieDB and type(LibQuestieDB.EraToForeverByUiMapId) == "function" then
         local ok, nx, ny = pcall(LibQuestieDB.EraToForeverByUiMapId, map, x, y)
         if ok and type(nx) == "number" and type(ny) == "number" then
@@ -5663,7 +5663,7 @@ local function acquireRow(index)
                 local band = guideLevelBand(guide)
                 local label, r, g, b = guideDifficultyInfo(guide)
                 if band ~= "" and label then
-                    GameTooltip:AddLine(string.format("Levels %s Â· %s", band, label), r, g, b, true)
+                    GameTooltip:AddLine(string.format("Levels %s · %s", band, label), r, g, b, true)
                 elseif label then
                     GameTooltip:AddLine("Difficulty: " .. label, r, g, b, true)
                 elseif band ~= "" then
@@ -6226,7 +6226,7 @@ presentMenu = function(keepScroll)
             tipBits[#tipBits + 1] = recommendNote or "Recommended for your level"
         end
         if #tipBits > 0 then
-            row.tipDetail = table.concat(tipBits, "  Â·  ")
+            row.tipDetail = table.concat(tipBits, "  ·  ")
         end
         if isCurrent then
             paintMenuLabel(row.label, accentR, accentG, accentB)

@@ -2546,7 +2546,7 @@ function ns.TravelDebugFlight()
     ensureGraph()
     local function say(line)
         if DEFAULT_CHAT_FRAME then
-            DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes fly|r " .. tostring(line))
+            DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes fly|r " .. tostring(line))
         end
     end
     local function fmt(value)

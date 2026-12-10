@@ -1563,13 +1563,14 @@ do
     end
 
     local function timesDB()
-        if not ns.db then
+        local db = ns.GlobalDB and ns.GlobalDB() or ns.db
+        if not db then
             return nil
         end
-        if type(ns.db.flightTimes) ~= "table" then
-            ns.db.flightTimes = {}
+        if type(db.flightTimes) ~= "table" then
+            db.flightTimes = {}
         end
-        return ns.db.flightTimes
+        return db.flightTimes
     end
 
     local function blendSeconds(previous, seconds)
@@ -2057,9 +2058,9 @@ do
         if type(savings) == "number" then
             local yards = math.floor(savings + 0.5)
             if ns.NavFormatYards then
-                detailText = "Saves " .. ns.NavFormatYards(yards) .. " on foot Â· click to go"
+                detailText = "Saves " .. ns.NavFormatYards(yards) .. " on foot · click to go"
             else
-                detailText = "Saves " .. yards .. " yd on foot Â· click to go"
+                detailText = "Saves " .. yards .. " yd on foot · click to go"
             end
         else
             detailText = "Click to navigate to the flight master"
@@ -2611,7 +2612,7 @@ do
         end
 
         -- Same-zone: rebuild every refresh in UnitPosition space. Forever's
-        -- UiMap zoneâ†’world origin disagrees with UnitPosition, so a cached
+        -- UiMap zone?world origin disagrees with UnitPosition, so a cached
         -- absolute convert stays ~500 yd wrong even when standing on the NPC.
         if sameZone and type(pmap) == "number" and type(pzx) == "number" and type(px) == "number" and type(dest.x) == "number" then
             local playerWx, playerWy = zoneToWorld(pmap, pzx, pzy)
@@ -2672,7 +2673,7 @@ do
 
         local where = dest.zone or (dest.map and ns.MapName and ns.MapName(dest.map)) or ""
         local name = dest.name or kindLabel(dest)
-        local titleText = kindLabel(dest) .. " Â· " .. name
+        local titleText = kindLabel(dest) .. " · " .. name
         if titleText ~= lastTitle then
             lastTitle = titleText
             title:SetText(titleText)
@@ -3232,7 +3233,7 @@ do
         end
         local where = dest.zone or dest.name or "trainer"
         if dest.name and dest.zone and dest.name ~= dest.zone then
-            return "Left-click for " .. dest.name .. " Â· " .. dest.zone
+            return "Left-click for " .. dest.name .. " · " .. dest.zone
         end
         return "Left-click for " .. where
     end
@@ -3273,7 +3274,7 @@ do
         local r, g, b = ns.Color("accent")
         GameTooltip:SetOwner(owner, "ANCHOR_NONE")
         if level then
-            GameTooltip:SetText("Train spells Â· level " .. level, r, g, b)
+            GameTooltip:SetText("Train spells · level " .. level, r, g, b)
         else
             GameTooltip:SetText("Train class spells", r, g, b)
         end
@@ -3352,7 +3353,7 @@ do
             return
         end
         trainPending = false
-        local enabled = ns.db and ns.db.showTrainReminders
+        local enabled = not ns.db or ns.db.showTrainReminders ~= false
         if not enabled or not tracker:IsShown() then
             if strip:IsShown() then
                 showTrain(false)
@@ -5480,7 +5481,7 @@ local function placeSameZoneAsPlayer(place, pmap)
 end
 
 -- Aim bearing for tracker arrows. Prefer same-zone percent bearing (matches the
--- yards we already show). World-space for other-zone pins â€” zone percents from
+-- yards we already show). World-space for other-zone pins — zone percents from
 -- two different maps are not comparable and produce nonsense bearings.
 -- Cross-zone wp must already be UnitPosition-aligned (see Nav.PinToPlayerWorld).
 local function aimAngle(hbd, instance, px, py, wp, place, facing)
@@ -5606,7 +5607,7 @@ State.aimLogNext = 0
 
 function ns.PrintAim()
     if type(ns.AimTrace) ~= "table" then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes|r No aim sample yet. Show the guide arrow, then run /wn aim again.")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r No aim sample yet. Show the guide arrow, then run /wn aim again.")
         return
     end
     local trace = State.expandAimTrace(ns.AimTrace)
@@ -5615,7 +5616,7 @@ function ns.PrintAim()
         rot = (trace.bear - trace.face) % 360
     end
     DEFAULT_CHAT_FRAME:AddMessage(string.format(
-        "|cffce7bffWaynotes aim|r src=%s map=%s pin=%s,%s you=%s,%s face=%s bear=%s rot=%s hbd=%s",
+        "|cffffd100Waynotes aim|r src=%s map=%s pin=%s,%s you=%s,%s face=%s bear=%s rot=%s hbd=%s",
         trace.source,
         trace.map,
         aimNum(trace.pinX), aimNum(trace.pinY),
@@ -5624,7 +5625,7 @@ function ns.PrintAim()
         aimNum(trace.hbd)
     ))
     DEFAULT_CHAT_FRAME:AddMessage(string.format(
-        "|cffce7bffWaynotes aim|r zone EN=%s -E=%s ES=%s SW=%s | world EN=%s swap=%s -E=%s",
+        "|cffffd100Waynotes aim|r zone EN=%s -E=%s ES=%s SW=%s | world EN=%s swap=%s -E=%s",
         aimNum(trace.zoneEN), aimNum(trace.zoneNegE), aimNum(trace.zoneES), aimNum(trace.zoneSW),
         aimNum(trace.worldEN), aimNum(trace.worldSwap), aimNum(trace.worldNegE)
     ))
@@ -5633,7 +5634,7 @@ end
 function ns.StartAimLog()
     State.aimLogUntil = (GetTime and GetTime() or 0) + 12
     State.aimLogNext = 0
-    DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes|r Logging aim for 12s. Walk around the target and keep it in front of you. Paste both lines from each sample.")
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r Logging aim for 12s. Walk around the target and keep it in front of you. Paste both lines from each sample.")
 end
 
 -- Shared strip-arrow aiming for nav / corpse (defined after tint helpers).
@@ -6042,7 +6043,7 @@ local function showStepTooltip(row)
     if where then
         local note = row.place and row.place.note
         if note and note ~= "" then
-            where = where .. " Â· " .. note
+            where = where .. " · " .. note
         end
         GameTooltip:AddLine("Location: " .. where, 1, 1, 1, true)
     end
@@ -6972,7 +6973,7 @@ local function colorCode(r, g, b)
     return "|cff" .. colorChannel(r) .. colorChannel(g) .. colorChannel(b)
 end
 
--- Our guide text tags use |cRB_*| (Waynotes) or authoring sugar [TAG]â€¦[/].
+-- Our guide text tags use |cRB_*| (Waynotes) or authoring sugar [TAG]…[/].
 -- Colors live on UI.GUIDE_TAG_COLORS.
 
 local GUIDE_TAG_NAMES = { "FRIENDLY", "ENEMY", "LOOT", "PICK", "BUY", "QUEST", "WARN", "SKILL" }
@@ -6986,7 +6987,7 @@ local GUIDE_TAG_LINK = {
     PICK = "object",
 }
 
--- [FRIENDLY]Kaya Flathoof[/] or [FRIENDLY]Kaya Flathoof[/FRIENDLY] â†’ |cRB_FRIENDLY_â€¦|r
+-- [FRIENDLY]Kaya Flathoof[/] or [FRIENDLY]Kaya Flathoof[/FRIENDLY] ? |cRB_FRIENDLY_…|r
 -- Body may not contain brackets so nested tags expand innermost-first.
 local function expandBracketGuideTags(text)
     if type(text) ~= "string" or not text:find("[", 1, true) then
@@ -8454,7 +8455,7 @@ end
         end)
         if not ok and err ~= lastLayoutError then
             lastLayoutError = err
-            DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes|r map badge error: " .. tostring(err))
+            DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r map badge error: " .. tostring(err))
         end
     end
 
@@ -8483,7 +8484,7 @@ end
 
     function ns.MapBadgeDebug()
         local function say(line)
-            DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes map|r " .. line)
+            DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes map|r " .. line)
         end
         local map, scroll, child = worldMap()
         say(string.format("tracker=%s standalone=%s replace=%s entries=%d frames=%d provider=%s",
@@ -8564,7 +8565,7 @@ end
                     paintStepMapPin(frame, index, item)
                     frame.tipTitle = string.format("Step %s", badgeText)
                     if place.note and place.note ~= "" then
-                        frame.tipTitle = frame.tipTitle .. " Â· " .. place.note
+                        frame.tipTitle = frame.tipTitle .. " · " .. place.note
                     end
                     local x = place.x > 1 and place.x or place.x * 100
                     local y = place.y > 1 and place.y or place.y * 100
@@ -8658,7 +8659,7 @@ local function rememberPulsePosition()
     end
 end
 
--- Keep these on State (not chunk locals) â€” Replace.lua is at Lua 5.1's 200-local cap.
+-- Keep these on State (not chunk locals) — Replace.lua is at Lua 5.1's 200-local cap.
 State.pulseTravelCatchUp = function()
     if not ns.db or not ns.db.standaloneGuide then
         return
@@ -9363,7 +9364,7 @@ UI.PERF_SPIKE_MS = 8
 
 function ns.StartPerf(seconds, spikeMs)
     if type(debugprofilestop) ~= "function" then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes|r Profiling is not available on this client.")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r Profiling is not available on this client.")
         return
     end
     seconds = tonumber(seconds) or 10
@@ -9377,7 +9378,7 @@ function ns.StartPerf(seconds, spikeMs)
     State.perfStarted = GetTime()
     State.perfUntil = State.perfStarted + seconds
     DEFAULT_CHAT_FRAME:AddMessage(string.format(
-        "|cffce7bffWaynotes|r Profiling %ds (spike >= %.1f ms). Walk with the tracker open.",
+        "|cffffd100Waynotes|r Profiling %ds (spike >= %.1f ms). Walk with the tracker open.",
         seconds,
         spikeMs
     ))
@@ -9405,7 +9406,7 @@ function ns.PerfAdd(key, ms)
                 t = (GetTime() - (State.perfStarted or GetTime())),
             }
         end
-        DEFAULT_CHAT_FRAME:AddMessage(string.format("|cffce7bffWaynotes spike|r %s %.1f ms", key, ms))
+        DEFAULT_CHAT_FRAME:AddMessage(string.format("|cffffd100Waynotes spike|r %s %.1f ms", key, ms))
     end
 end
 
@@ -9453,7 +9454,7 @@ function State.finishPerf()
     end)
 
     DEFAULT_CHAT_FRAME:AddMessage(string.format(
-        "|cffce7bffWaynotes perf|r %.2f ms/s total over %.0fs Â· %d spikes (>= %.1f ms)",
+        "|cffffd100Waynotes perf|r %.2f ms/s total over %.0fs · %d spikes (>= %.1f ms)",
         total / span,
         span,
         spikeTotal,
@@ -9469,7 +9470,7 @@ function State.finishPerf()
         local maxMs = maxes[key] or 0
         local spikeN = spikes[key] or 0
         DEFAULT_CHAT_FRAME:AddMessage(string.format(
-            "|cffce7bffWaynotes perf|r   %s: max %.1f ms Â· %.2f ms/s Â· %d spikes Â· %.1f calls/s",
+            "|cffffd100Waynotes perf|r   %s: max %.1f ms · %.2f ms/s · %d spikes · %.1f calls/s",
             key,
             maxMs,
             perf[key] / span,
@@ -9478,12 +9479,12 @@ function State.finishPerf()
         ))
     end
     if #log > 0 then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes perf|r recent spikes:")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes perf|r recent spikes:")
         local from = math.max(1, #log - 9)
         for index = from, #log do
             local row = log[index]
             DEFAULT_CHAT_FRAME:AddMessage(string.format(
-                "|cffce7bffWaynotes perf|r   +%.1fs  %s  %.1f ms",
+                "|cffffd100Waynotes perf|r   +%.1fs  %s  %.1f ms",
                 row.t or 0,
                 row.key or "?",
                 row.ms or 0

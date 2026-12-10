@@ -39,7 +39,7 @@ local BROADCAST_BAG_COALESCE = 1.0
 
 local function say(text)
     if DEFAULT_CHAT_FRAME then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes|r " .. text)
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r " .. text)
     end
 end
 

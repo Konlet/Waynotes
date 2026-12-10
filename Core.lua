@@ -1159,8 +1159,19 @@ end
 
 local function profileMessage(text)
     if DEFAULT_CHAT_FRAME then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes|r " .. text)
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r " .. text)
     end
+end
+
+local function profilesList(db)
+    db = db or ns.globalDB or WaynotesDB
+    if type(db) ~= "table" then
+        return nil
+    end
+    if type(db.profiles) ~= "table" then
+        db.profiles = {}
+    end
+    return db.profiles
 end
 
 function ns.SaveProfile(name)
@@ -1170,21 +1181,25 @@ function ns.SaveProfile(name)
         profileMessage("Enter a name, then save the profile.")
         return false
     end
+    local profiles = profilesList(ns.globalDB)
+    if not profiles then
+        return false
+    end
     local profile = snapshotProfile(name, ns.db)
     local replaced = false
-    for index, existing in ipairs(ns.db.profiles) do
+    for index, existing in ipairs(profiles) do
         if existing.name == name then
-            ns.db.profiles[index] = profile
+            profiles[index] = profile
             replaced = true
             break
         end
     end
-    if not replaced and #ns.db.profiles >= PROFILE_LIMIT then
+    if not replaced and #profiles >= PROFILE_LIMIT then
         profileMessage("You can save up to " .. PROFILE_LIMIT .. " profiles. Delete one first.")
         return false
     end
     if not replaced then
-        ns.db.profiles[#ns.db.profiles + 1] = profile
+        profiles[#profiles + 1] = profile
     end
     ns.db.activeProfile = name
     profileMessage((replaced and "Updated profile " or "Saved profile ") .. name .. ".")
@@ -1193,7 +1208,11 @@ end
 
 function ns.LoadProfile(name)
     ns.InitDB()
-    for _, profile in ipairs(ns.db.profiles) do
+    local profiles = profilesList(ns.globalDB)
+    if not profiles then
+        return false
+    end
+    for _, profile in ipairs(profiles) do
         if profile.name == name then
             for key, default in pairs(ns.defaults) do
                 if profile[key] ~= nil then
@@ -1227,13 +1246,17 @@ end
 
 function ns.DeleteProfile(name)
     ns.InitDB()
+    local profiles = profilesList(ns.globalDB)
+    if not profiles then
+        return
+    end
     local kept = {}
-    for _, profile in ipairs(ns.db.profiles) do
+    for _, profile in ipairs(profiles) do
         if profile.name ~= name then
             kept[#kept + 1] = profile
         end
     end
-    ns.db.profiles = kept
+    ns.globalDB.profiles = kept
     if ns.db.activeProfile == name then
         ns.db.activeProfile = nil
     end
@@ -1384,6 +1407,105 @@ function ns.ReplacingGuide()
     return ns.db and ns.db.replaceGuide and not ns.db.standaloneGuide and true or false
 end
 
+local EXTRA_SETTING_KEYS = {
+    "theme",
+    "activeProfile",
+    "trackerPoint",
+    "dock",
+    "minimapPos",
+    "restedXPMode",
+    "savedStandaloneGuide",
+    "savedReplaceGuide",
+    "restedXPGuides",
+}
+
+local function fillDefaults(db)
+    for key, value in pairs(ns.defaults) do
+        if db[key] == nil then
+            db[key] = value
+        else
+            db[key] = sanitizeOptionValue(key, db[key], value)
+        end
+    end
+end
+
+local function copyShallow(value)
+    if type(value) ~= "table" then
+        return value
+    end
+    local copy = {}
+    for key, entry in pairs(value) do
+        copy[key] = entry
+    end
+    return copy
+end
+
+local function copySettings(source, dest)
+    if type(source) ~= "table" or type(dest) ~= "table" then
+        return
+    end
+    for key, default in pairs(ns.defaults) do
+        dest[key] = sanitizeOptionValue(key, source[key], default)
+    end
+    dest.colors = profileColors(source)
+    for _, key in ipairs(EXTRA_SETTING_KEYS) do
+        local value = source[key]
+        if key == "trackerPoint" or key == "dock" then
+            dest[key] = copyShallow(value)
+        else
+            dest[key] = value
+        end
+    end
+end
+
+function ns.InitCharDB()
+    if type(WaynotesCharDB) ~= "table" then
+        if type(RestedXPBetterCharDB) == "table" then
+            WaynotesCharDB = RestedXPBetterCharDB
+        else
+            WaynotesCharDB = {}
+        end
+    end
+    return WaynotesCharDB
+end
+
+function ns.GlobalDB()
+    ns.InitDB()
+    return ns.globalDB
+end
+
+function ns.UsingCharacterSettings()
+    local char = ns.InitCharDB()
+    return char.characterSettings and true or false
+end
+
+-- When enabled, options write to this character's copy. Profiles and flight
+-- times stay on the account-wide database. Default is shared (global) settings.
+function ns.SetCharacterSettings(enabled)
+    ns.InitDB()
+    local char = ns.InitCharDB()
+    enabled = enabled and true or false
+    if enabled then
+        if type(char.settings) ~= "table" then
+            char.settings = {}
+        end
+        if not char.settingsReady then
+            copySettings(ns.globalDB or ns.db, char.settings)
+            char.settingsReady = true
+        else
+            fillDefaults(char.settings)
+            ns.SanitizeColors(char.settings)
+        end
+    end
+    char.characterSettings = enabled
+    ns.db = nil
+    ns.InitDB()
+    ns.Apply()
+    if ns.RefreshOptions then
+        ns.RefreshOptions()
+    end
+end
+
 function ns.InitDB()
     if type(WaynotesDB) ~= "table" then
         if type(RestedXPBetterDB) == "table" then
@@ -1392,32 +1514,47 @@ function ns.InitDB()
             WaynotesDB = {}
         end
     end
-    if ns.db == WaynotesDB then
+
+    local global = WaynotesDB
+    ns.globalDB = global
+
+    local char = ns.InitCharDB()
+    local target = global
+    if char.characterSettings then
+        if type(char.settings) ~= "table" then
+            char.settings = {}
+        end
+        target = char.settings
+    end
+
+    if ns.db == target then
         ns.ApplyRestedXPMode()
         return ns.db
     end
 
-    local db = WaynotesDB
+    -- Replace RestedXP now means custom guides entirely. Flip once for older saves.
+    if global.replaceRestedXPDefault == nil then
+        global.standaloneGuide = true
+        global.replaceRestedXPDefault = true
+    end
 
-    for key, value in pairs(ns.defaults) do
-        if db[key] == nil then
-            db[key] = value
+    fillDefaults(global)
+    ns.SanitizeColors(global)
+    ns.SanitizeProfiles(global)
+
+    if target ~= global then
+        if not char.settingsReady then
+            copySettings(global, target)
+            char.settingsReady = true
         else
-            db[key] = sanitizeOptionValue(key, db[key], value)
+            fillDefaults(target)
+            ns.SanitizeColors(target)
         end
     end
 
-    -- Replace RestedXP now means custom guides entirely. Flip once for older saves.
-    if db.replaceRestedXPDefault == nil then
-        db.standaloneGuide = true
-        db.replaceRestedXPDefault = true
-    end
-
-    ns.SanitizeColors(db)
-    ns.SanitizeProfiles(db)
-    ns.db = db
+    ns.db = target
     ns.ApplyRestedXPMode()
-    return db
+    return target
 end
 
 local function guide()
@@ -1969,9 +2106,10 @@ local greeted = false
 
 local function boot()
     ns.InitDB()
-    if not greeted and not ns.db.acknowledged and DEFAULT_CHAT_FRAME then
+    local global = ns.globalDB or ns.db
+    if not greeted and global and not global.acknowledged and DEFAULT_CHAT_FRAME then
         greeted = true
-        DEFAULT_CHAT_FRAME:AddMessage("|cffce7bffWaynotes|r loaded. Type |cffffffff/waynotes|r to open options.")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r loaded. Type |cffffffff/waynotes|r to open options.")
     end
     safe(ns.Scan)
     safe(ns.Apply)
