@@ -25,6 +25,7 @@ Data/LibraryBooks.lua
 Nav.lua
 Travel.lua
 Guides.lua
+FollowTracked.lua
 PartySync.lua
 Guides/Forever/Curated/Horde_Durotar_Curated.lua
 Guides/Forever/Curated/Horde_Durotar_Class_Curated.lua

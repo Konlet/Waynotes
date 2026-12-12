@@ -473,7 +473,7 @@ local function isProgress(text)
     if plain:match("%d+%s*/%s*%d+%s*$") then
         return true
     end
-    -- Grind XP lines: "Level 2 · 440/480 XP" / "... 440/1500 XP (to 5)".
+    -- Grind XP lines: "Level 2 - 440/480 XP" / "... 440/1500 XP (to 5)".
     if plain:match("%d+%s*/%s*%d+%s*XP") then
         return true
     end
@@ -1051,12 +1051,21 @@ local function stepQuests(step)
 end
 
 local function collectObjectives()
+    local function withFollow(items)
+        if type(items) ~= "table" then
+            return items
+        end
+        if ns.AppendFollowTrackedObjective then
+            ns.AppendFollowTrackedObjective(items)
+        end
+        return items
+    end
     if ns.db and ns.db.standaloneGuide and ns.GuideObjectives then
         local ok, items = pcall(ns.GuideObjectives)
         if ok and type(items) == "table" then
-            return items
+            return withFollow(items)
         end
-        return {
+        return withFollow({
             {
                 number = 0,
                 headline = "The guide could not be read.",
@@ -1066,13 +1075,13 @@ local function collectObjectives()
                 quests = {},
                 stepQuests = {},
             },
-        }
+        })
     end
     local rxp = _G.RXPFrame
     local steps = rxp and rxp.activeSteps
     local list = {}
     if type(steps) ~= "table" then
-        return list
+        return withFollow(list)
     end
 
     local order = {}
@@ -1260,7 +1269,7 @@ local function collectObjectives()
             moreStepsExpanded = expanded and true or false,
         }
     end
-    return list
+    return withFollow(list)
 end
 
 -- Public surface for Replace.lua

@@ -214,9 +214,11 @@ UI.GPS_PIN = media("gps_pin.png")
 UI.GPS_CYCLE = media("gps_cycle.png")
 UI.GPS_CHECK = media("gps_check.png")
 UI.GPS_NOTICE = media("gps_notice.png")
+UI.FOLLOW_DIAMOND = media("bi--suit-diamond-fill.png")
 -- gps_arrow.png is drawn tip-up-right, 45 degrees northeast.
 -- Aim math treats rotation 0 as tip-up. SetRotation turns counterclockwise
 -- (a positive quarter-turn aims the up-arrow header chevron to the left).
+-- /wn aim with face?bear still leaned right at off=40; full 45 matches the art.
 UI.GPS_ARROW_OFFSET = math.pi / 4
 -- The arrow art is inset so a cardinal rotation keeps the tip inside the frame.
 -- These sizes restore the on-screen arrow to the previous 14 / 15 / 20 px.
@@ -2058,9 +2060,9 @@ do
         if type(savings) == "number" then
             local yards = math.floor(savings + 0.5)
             if ns.NavFormatYards then
-                detailText = "Saves " .. ns.NavFormatYards(yards) .. " on foot · click to go"
+                detailText = "Saves " .. ns.NavFormatYards(yards) .. " on foot - click to go"
             else
-                detailText = "Saves " .. yards .. " yd on foot · click to go"
+                detailText = "Saves " .. yards .. " yd on foot - click to go"
             end
         else
             detailText = "Click to navigate to the flight master"
@@ -2673,7 +2675,7 @@ do
 
         local where = dest.zone or (dest.map and ns.MapName and ns.MapName(dest.map)) or ""
         local name = dest.name or kindLabel(dest)
-        local titleText = kindLabel(dest) .. " · " .. name
+        local titleText = kindLabel(dest) .. " - " .. name
         if titleText ~= lastTitle then
             lastTitle = titleText
             title:SetText(titleText)
@@ -3233,7 +3235,7 @@ do
         end
         local where = dest.zone or dest.name or "trainer"
         if dest.name and dest.zone and dest.name ~= dest.zone then
-            return "Left-click for " .. dest.name .. " · " .. dest.zone
+            return "Left-click for " .. dest.name .. " - " .. dest.zone
         end
         return "Left-click for " .. where
     end
@@ -3274,7 +3276,7 @@ do
         local r, g, b = ns.Color("accent")
         GameTooltip:SetOwner(owner, "ANCHOR_NONE")
         if level then
-            GameTooltip:SetText("Train spells · level " .. level, r, g, b)
+            GameTooltip:SetText("Train spells - level " .. level, r, g, b)
         else
             GameTooltip:SetText("Train class spells", r, g, b)
         end
@@ -5037,7 +5039,7 @@ local function beginStickyCompletions(items)
     State.stickyShown = State.stickyShown or {}
     local alive = {}
     for _, item in ipairs(items) do
-        if item.sticky and type(item.stepIndex) == "number" then
+        if item.sticky and not item.followTracked and type(item.stepIndex) == "number" then
             alive[item.stepIndex] = true
         end
     end
@@ -5052,7 +5054,7 @@ local function beginStickyCompletions(items)
     end
     local nextShown = {}
     for _, item in ipairs(items) do
-        if item.sticky and type(item.stepIndex) == "number" then
+        if item.sticky and not item.followTracked and type(item.stepIndex) == "number" then
             nextShown[item.stepIndex] = item
         end
     end
@@ -5065,9 +5067,12 @@ local function appendCompletingItems(items)
     end
     local out = {}
     local more
+    local follow
     for _, item in ipairs(items) do
         if item and item.moreSteps then
             more = item
+        elseif item and item.followTracked then
+            follow = item
         else
             out[#out + 1] = item
         end
@@ -5080,6 +5085,10 @@ local function appendCompletingItems(items)
             ghost.stepIndex = stepIndex
             out[#out + 1] = ghost
         end
+    end
+    -- Tracked-quest pin stays under completion ghosts, above "More steps...".
+    if follow then
+        out[#out + 1] = follow
     end
     if more then
         out[#out + 1] = more
@@ -5480,15 +5489,26 @@ local function placeSameZoneAsPlayer(place, pmap)
     return a ~= "" and b ~= "" and (a == b or a:find(b, 1, true) or b:find(a, 1, true))
 end
 
--- Aim bearing for tracker arrows. Prefer same-zone percent bearing (matches the
--- yards we already show). World-space for other-zone pins — zone percents from
--- two different maps are not comparable and produce nonsense bearings.
--- Cross-zone wp must already be UnitPosition-aligned (see Nav.PinToPlayerWorld).
+-- Aim bearing for tracker arrows. Prefer UnitPosition world deltas from
+-- PinToPlayerWorld (real map aspect). Raw zone percents assume equal X/Y yards
+-- and skew long diagonals even when close-up looks fine. Cross-zone falls back
+-- to C_Map axes, then HBD. Zone percents are last resort for same-zone only.
 local function aimAngle(hbd, instance, px, py, wp, place, facing)
     local angle
     local source
     local youX, youY, pinX, pinY, east, south
     local sameZone = false
+
+    local worldEast, worldNorth, hbdAngle
+    if type(px) == "number" and wp and type(wp.wx) == "number" and type(wp.wy) == "number" then
+        worldEast, worldNorth = wp.wx - px, wp.wy - py
+        if hbd and type(hbd.GetWorldVector) == "function" then
+            local ok, a = pcall(hbd.GetWorldVector, hbd, instance or 0, px, py, wp.wx, wp.wy)
+            if ok and type(a) == "number" then
+                hbdAngle = a
+            end
+        end
+    end
 
     if type(place) == "table" and type(place.x) == "number" and type(place.y) == "number" then
         pinX = place.x > 1 and place.x or place.x * 100
@@ -5507,25 +5527,18 @@ local function aimAngle(hbd, instance, px, py, wp, place, facing)
             local dx = place.x > 1 and place.x / 100 or place.x
             local dy = place.y > 1 and place.y / 100 or place.y
             east, south = dx - pzx, dy - (pzy or 0)
-            if east * east + south * south > 1e-12 then
+            -- PinToPlayerWorld wp is already UnitPosition-aligned and aspect-correct.
+            if type(worldEast) == "number"
+                and (worldEast * worldEast + (worldNorth or 0) * (worldNorth or 0) > 1e-12) then
+                angle = facingBearing(worldEast, worldNorth)
+                source = "world"
+            elseif east * east + south * south > 1e-12 then
                 -- Zone y grows south. On this client zone x grows west, so east is negated.
-                -- Checked with /wn aim: facing the NPC matched facingBearing(-east, -south).
                 angle = facingBearing(-east, -south)
                 source = "zone"
             elseif type(facing) == "number" then
                 angle = facing
                 source = "onpin"
-            end
-        end
-    end
-
-    local worldEast, worldNorth, hbdAngle
-    if type(px) == "number" and wp and type(wp.wx) == "number" and type(wp.wy) == "number" then
-        worldEast, worldNorth = wp.wx - px, wp.wy - py
-        if hbd and type(hbd.GetWorldVector) == "function" then
-            local ok, a = pcall(hbd.GetWorldVector, hbd, instance or 0, px, py, wp.wx, wp.wy)
-            if ok and type(a) == "number" then
-                hbdAngle = a
             end
         end
     end
@@ -5570,28 +5583,65 @@ local function aimAngle(hbd, instance, px, py, wp, place, facing)
         ns.AimTrace = trace
     end
     trace.source = source or "none"
+    trace.sameZone = sameZone and true or false
     trace.pinX, trace.pinY = pinX, pinY
     trace.youX, trace.youY = youX, youY
     trace.east, trace.south = east, south
     trace.angle, trace.facing, trace.hbdAngle = angle, facing, hbdAngle
     trace.worldEast, trace.worldNorth = worldEast, worldNorth
+    trace.offset = UI.GPS_ARROW_OFFSET
 
     return angle, source
+end
+
+local function aimSignedDeg(degrees)
+    if type(degrees) ~= "number" then
+        return nil
+    end
+    degrees = (degrees + 180) % 360 - 180
+    return degrees
 end
 
 function State.expandAimTrace(raw)
     local east, south = raw.east, raw.south
     local worldEast, worldNorth = raw.worldEast, raw.worldNorth
+    local bear = aimDeg(raw.angle)
+    local face = aimDeg(raw.facing)
+    local rel
+    if type(bear) == "number" and type(face) == "number" then
+        rel = aimSignedDeg(bear - face)
+    end
+    local off = aimDeg(raw.offset or UI.GPS_ARROW_OFFSET or 0)
+    local tex
+    if type(rel) == "number" and type(off) == "number" then
+        tex = aimSignedDeg(rel + off)
+    end
+    local worldYards
+    if type(worldEast) == "number" and type(worldNorth) == "number" then
+        worldYards = (worldEast * worldEast + worldNorth * worldNorth) ^ 0.5
+    end
     return {
         source = raw.source,
+        sameZone = raw.sameZone,
+        dist = raw.dist,
         pinX = raw.pinX,
         pinY = raw.pinY,
         youX = raw.youX,
         youY = raw.youY,
         map = mapCardinal(east, south),
-        bear = aimDeg(raw.angle),
-        face = aimDeg(raw.facing),
+        bear = bear,
+        face = face,
+        rel = rel,
+        off = off,
+        tex = tex,
         hbd = aimDeg(raw.hbdAngle),
+        worldYards = worldYards,
+        worldEast = worldEast,
+        worldNorth = worldNorth,
+        east = east,
+        south = south,
+        placeMap = raw.placeMap,
+        placeZone = raw.placeZone,
         zoneEN = aimDeg(facingBearing(east or 0, -(south or 0))),
         zoneNegE = aimDeg(type(east) == "number" and facingBearing(-east, -(south or 0)) or nil),
         zoneES = aimDeg(type(east) == "number" and facingBearing(east, south or 0) or nil),
@@ -5604,37 +5654,57 @@ end
 
 State.aimLogUntil = 0
 State.aimLogNext = 0
+State.aimPrintPending = false
 
-function ns.PrintAim()
-    if type(ns.AimTrace) ~= "table" then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r No aim sample yet. Show the guide arrow, then run /wn aim again.")
+local function printAimLines()
+    if type(ns.AimTrace) ~= "table" or ns.AimTrace.source == nil then
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r No aim sample yet. Show the guide arrow, face the pin, then /wn aim.")
         return
     end
     local trace = State.expandAimTrace(ns.AimTrace)
-    local rot
-    if type(trace.bear) == "number" and type(trace.face) == "number" then
-        rot = (trace.bear - trace.face) % 360
-    end
+    -- Facing the pin: rel~0 => bearing math is on target; tip lean is art/offset.
+    -- rel!=0 => bearing source is skewed (compare zone -E vs world EN).
     DEFAULT_CHAT_FRAME:AddMessage(string.format(
-        "|cffffd100Waynotes aim|r src=%s map=%s pin=%s,%s you=%s,%s face=%s bear=%s rot=%s hbd=%s",
-        trace.source,
-        trace.map,
+        "|cffffd100Waynotes aim|r src=%s same=%s dist=%s face=%s bear=%s rel=%s off=%s tex=%s",
+        tostring(trace.source),
+        trace.sameZone and "yes" or "no",
+        aimNum(trace.dist or trace.worldYards),
+        aimNum(trace.face), aimNum(trace.bear), aimNum(trace.rel),
+        aimNum(trace.off), aimNum(trace.tex)
+    ))
+    DEFAULT_CHAT_FRAME:AddMessage(string.format(
+        "|cffffd100Waynotes aim|r map=%s pin=%s,%s you=%s,%s placeMap=%s zone=%s hbd=%s",
+        tostring(trace.map),
         aimNum(trace.pinX), aimNum(trace.pinY),
         aimNum(trace.youX), aimNum(trace.youY),
-        aimNum(trace.face), aimNum(trace.bear), aimNum(rot),
+        tostring(trace.placeMap or "-"),
+        tostring(trace.placeZone or "-"),
         aimNum(trace.hbd)
     ))
     DEFAULT_CHAT_FRAME:AddMessage(string.format(
-        "|cffffd100Waynotes aim|r zone EN=%s -E=%s ES=%s SW=%s | world EN=%s swap=%s -E=%s",
-        aimNum(trace.zoneEN), aimNum(trace.zoneNegE), aimNum(trace.zoneES), aimNum(trace.zoneSW),
-        aimNum(trace.worldEN), aimNum(trace.worldSwap), aimNum(trace.worldNegE)
+        "|cffffd100Waynotes aim|r zone -E=%s EN=%s | world EN=%s swap=%s -E=%s | wE=%s wN=%s e=%s s=%s",
+        aimNum(trace.zoneNegE), aimNum(trace.zoneEN),
+        aimNum(trace.worldEN), aimNum(trace.worldSwap), aimNum(trace.worldNegE),
+        aimNum(trace.worldEast), aimNum(trace.worldNorth),
+        aimNum(trace.east), aimNum(trace.south)
     ))
+end
+
+function ns.PrintAim()
+    State.aimPrintPending = true
+    State.aimResolveAt = 0
+    if type(ns.AimTrace) == "table" and ns.AimTrace.source ~= nil then
+        printAimLines()
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r Resampling on next pulse; paste the newest 3 lines if they differ.")
+        return
+    end
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r Waiting for arrow sample. Keep the tracker up and face the pin.")
 end
 
 function ns.StartAimLog()
     State.aimLogUntil = (GetTime and GetTime() or 0) + 12
     State.aimLogNext = 0
-    DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r Logging aim for 12s. Walk around the target and keep it in front of you. Paste both lines from each sample.")
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Waynotes|r Logging aim for 12s. Face the pin from far, keep it ahead, paste each 3-line sample.")
 end
 
 -- Shared strip-arrow aiming for nav / corpse (defined after tint helpers).
@@ -6043,7 +6113,7 @@ local function showStepTooltip(row)
     if where then
         local note = row.place and row.place.note
         if note and note ~= "" then
-            where = where .. " · " .. note
+            where = where .. " - " .. note
         end
         GameTooltip:AddLine("Location: " .. where, 1, 1, 1, true)
     end
@@ -6238,6 +6308,14 @@ local function updateArrows()
                 local wp = refreshRowWaypoint(row)
                 local angle, source = aimAngle(hbd, instance, x, y, wp, row.place, facing)
                 local dist = rowPinDistance(row, wp, hbd, x, y, instance)
+                if type(ns.AimTrace) == "table" then
+                    ns.AimTrace.dist = dist
+                    ns.AimTrace.facing = facing
+                    if type(row.place) == "table" then
+                        ns.AimTrace.placeMap = row.place.map
+                        ns.AimTrace.placeZone = row.place.zone
+                    end
+                end
                 row.__rxpbAngle = source ~= "onpin" and angle or nil
                 row.__rxpbOnPin = source == "onpin"
                 row.__rxpbUsePin = killAreaPin(row, dist)
@@ -6261,11 +6339,19 @@ local function updateArrows()
             end
             if now < (State.aimLogUntil or 0) and now >= (State.aimLogNext or 0) then
                 State.aimLogNext = now + 1
-                if ns.PrintAim then
-                    ns.PrintAim()
+                if type(ns.AimTrace) == "table" then
+                    ns.AimTrace.facing = facing
                 end
+                printAimLines()
             end
         end
+    end
+    if State.aimPrintPending then
+        State.aimPrintPending = false
+        if type(ns.AimTrace) == "table" then
+            ns.AimTrace.facing = facing
+        end
+        printAimLines()
     end
     if State.nav.syncArrow then
         State.nav.syncArrow(facing, hbd, x, y, instance, canAim, resolve)
@@ -6283,7 +6369,13 @@ local function setRowHover(row, on)
         return
     end
     if on then
-        paintTexture(row.hover, 0, 0, 0, 0.38)
+        local item = row.__rxpbItem
+        if item and item.followTracked then
+            local accentR, accentG, accentB = ns.Color("accent")
+            paintTexture(row.hover, accentR, accentG, accentB, 0.28)
+        else
+            paintTexture(row.hover, 0, 0, 0, 0.38)
+        end
         row.hover:Show()
     else
         row.hover:Hide()
@@ -6568,6 +6660,16 @@ local function acquireRow(index)
             placeCursorTooltip(self)
             return
         end
+        if item and item.followTracked then
+            self.tipShown = true
+            local r, g, b = ns.Color("accent")
+            GameTooltip:SetOwner(self, "ANCHOR_NONE")
+            GameTooltip:SetText("Tracked quest", r, g, b)
+            GameTooltip:AddLine("Pinned from the quest you are tracking. Untrack it or turn off Follow tracked quest to hide it.", 1, 1, 1, true)
+            ns.FinishTooltip()
+            placeCursorTooltip(self)
+            return
+        end
         if not self.stepIndex then
             return
         end
@@ -6625,6 +6727,9 @@ local function acquireRow(index)
             if ns.ToggleMoreStepsExpanded then
                 ns.ToggleMoreStepsExpanded()
             end
+            return
+        end
+        if item and item.followTracked then
             return
         end
         if not self.stepIndex then
@@ -7482,6 +7587,12 @@ local function badgeLabel(item, index)
     if item and item.moreSteps then
         return 0, item.moreStepsExpanded and "-" or "+"
     end
+    if item and item.followTracked then
+        if type(item.number) == "number" and item.number > 0 then
+            return item.number, tostring(item.number)
+        end
+        return 0, "•"
+    end
     local number = item.number > 0 and item.number or index
     return number, tostring(number)
 end
@@ -7812,23 +7923,81 @@ local function layout(items, resetScroll)
         row:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -y)
         row:SetPoint("RIGHT", body, "RIGHT", 0, 0)
 
-        row.badge:ClearAllPoints()
-        row.badge:SetSize(badgeSize, badgeSize)
-        row.badge:SetPoint("TOPLEFT", (UI.COLUMN - badgeSize) / 2, main and -1 or 0)
-        styleBadge(row.badge, br, bg, bb)
-        local badgeNumber, badgeText = badgeLabel(item, index)
-        RG.applyFont(row.badge.text, badgeFontSize(main, badgeNumber), "OUTLINE")
-        -- Center without SetAllPoints: a fixed width + SetWordWrap(false)
-        -- turns tight two-digit numbers (e.g. 24) into "..." on 18px badges.
-        row.badge.text:ClearAllPoints()
-        row.badge.text:SetPoint("CENTER", row.badge, "CENTER", 0, 0)
-        row.badge.text:SetText(badgeText)
-        row.badge.stepIndex = item.stepIndex
-        row.badge.sticky = item.sticky
+        local padY = item.followTracked and 5 or 0
         bindStepTip(row, item)
-        row.badge.text:SetTextColor(1, 1, 1)
-        row.badge.text:SetShadowColor(0, 0, 0, 1)
-        row.badge.text:SetShadowOffset(0, 0)
+        row.followTracked = item.followTracked and true or nil
+        row.skipCompass = (item.skipCompass or item.followTracked) and true or nil
+        if item.followTracked then
+            row.badge:Hide()
+            row.badge.stepIndex = nil
+            row.badge.sticky = nil
+            if not row.followIcon then
+                row.followIcon = row:CreateTexture(nil, "ARTWORK")
+                row.followIcon:SetTexture(UI.FOLLOW_DIAMOND)
+            end
+            local iconSize = main and 14 or 12
+            row.followIcon:ClearAllPoints()
+            row.followIcon:SetSize(iconSize, iconSize)
+            row.followIcon:SetPoint("TOPLEFT", (UI.COLUMN - iconSize) / 2, (main and -1 or 0) - padY)
+            local accentR, accentG, accentB = ns.Color("accent")
+            row.followIcon:SetVertexColor(accentR, accentG, accentB, 1)
+            row.followIcon:Show()
+        else
+            if row.followIcon then
+                row.followIcon:Hide()
+            end
+            row.badge:Show()
+            row.badge:ClearAllPoints()
+            row.badge:SetSize(badgeSize, badgeSize)
+            row.badge:SetPoint("TOPLEFT", (UI.COLUMN - badgeSize) / 2, (main and -1 or 0) - padY)
+            styleBadge(row.badge, br, bg, bb)
+            local badgeNumber, badgeText = badgeLabel(item, index)
+            RG.applyFont(row.badge.text, badgeFontSize(main, badgeNumber), "OUTLINE")
+            -- Center without SetAllPoints: a fixed width + SetWordWrap(false)
+            -- turns tight two-digit numbers (e.g. 24) into "..." on 18px badges.
+            row.badge.text:ClearAllPoints()
+            row.badge.text:SetPoint("CENTER", row.badge, "CENTER", 0, 0)
+            row.badge.text:SetText(badgeText)
+            row.badge.stepIndex = item.stepIndex
+            row.badge.sticky = item.sticky
+            row.badge.text:SetTextColor(1, 1, 1)
+            row.badge.text:SetShadowColor(0, 0, 0, 1)
+            row.badge.text:SetShadowOffset(0, 0)
+        end
+
+        -- Follow-tracked quest: soft wash + left rail instead of a box outline.
+        if item.followTracked then
+            if not row.followWash then
+                row.followWash = row:CreateTexture(nil, "BACKGROUND")
+                row.followWash:SetAllPoints()
+                useSolid(row.followWash)
+                row.followRail = row:CreateTexture(nil, "ARTWORK")
+                useSolid(row.followRail)
+                row.followRail:SetWidth(3)
+            end
+            local accentR, accentG, accentB = ns.Color("accent")
+            local light = ns.IsLightBackground and ns.IsLightBackground()
+            paintTexture(row.followWash, accentR, accentG, accentB, light and 0.10 or 0.16)
+            row.followWash:Show()
+            row.followRail:ClearAllPoints()
+            row.followRail:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+            row.followRail:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+            paintTexture(row.followRail, accentR, accentG, accentB, 0.95)
+            row.followRail:Show()
+            if row.followOutline then
+                row.followOutline:Hide()
+            end
+        else
+            if row.followWash then
+                row.followWash:Hide()
+            end
+            if row.followRail then
+                row.followRail:Hide()
+            end
+            if row.followOutline then
+                row.followOutline:Hide()
+            end
+        end
 
         local textLeft = UI.COLUMN + 8
         local rightInset = 0
@@ -7849,7 +8018,7 @@ local function layout(items, resetScroll)
             row.arrow:Show()
             row.arrow:ClearAllPoints()
             row.arrow:SetSize(arrowSize, arrowSize)
-            row.arrow:SetPoint("CENTER", row, "TOPRIGHT", centerX, -arrowSize / 2)
+            row.arrow:SetPoint("CENTER", row, "TOPRIGHT", centerX, -arrowSize / 2 - padY)
             row.arrow.__rxpbWp = nil
             row.arrow:SetDrawLayer("OVERLAY", 2)
             if row.arrowShadow then
@@ -7881,7 +8050,7 @@ local function layout(items, resetScroll)
             row.arrow:Show()
             row.arrow:ClearAllPoints()
             row.arrow:SetSize(arrowSize, arrowSize)
-            row.arrow:SetPoint("CENTER", row, "TOPRIGHT", centerX, -arrowSize / 2)
+            row.arrow:SetPoint("CENTER", row, "TOPRIGHT", centerX, -arrowSize / 2 - padY)
             -- Force aim path to re-apply texcoords after layout resize.
             row.arrow.__rxpbRot = nil
             row.places = inheritPinMaps(item.places, item.place)
@@ -7896,7 +8065,7 @@ local function layout(items, resetScroll)
                 row.arrowShadow:Show()
                 row.arrowShadow:ClearAllPoints()
                 row.arrowShadow:SetSize(arrowSize + 2, arrowSize + 2)
-                row.arrowShadow:SetPoint("CENTER", row, "TOPRIGHT", centerX, -arrowSize / 2)
+                row.arrowShadow:SetPoint("CENTER", row, "TOPRIGHT", centerX, -arrowSize / 2 - padY)
                 row.arrowShadow:SetDrawLayer("ARTWORK", 1)
                 row.arrowShadow.__rxpbRot = nil
             end
@@ -7904,7 +8073,7 @@ local function layout(items, resetScroll)
             if row.distance then
                 row.distance:Show()
                 row.distance:ClearAllPoints()
-                row.distance:SetPoint("TOPRIGHT", -2, -(arrowSize + 5))
+                row.distance:SetPoint("TOPRIGHT", -2, -(arrowSize + 5 + padY))
                 row.distance:SetWidth(UI.ARROW_COLUMN)
                 RG.applyFont(row.distance, main and 10 or 9, "OUTLINE")
                 row.distance:SetJustifyH("CENTER")
@@ -7945,8 +8114,8 @@ local function layout(items, resetScroll)
         end
 
         row.text:ClearAllPoints()
-        row.text:SetPoint("TOPLEFT", textLeft, 0)
-        row.text:SetPoint("TOPRIGHT", -rightInset, 0)
+        row.text:SetPoint("TOPLEFT", textLeft, -padY)
+        row.text:SetPoint("TOPRIGHT", -rightInset, -padY)
         applyRowText(row, item, index)
 
         local textHeight = row.text:GetStringHeight() or 0
@@ -8013,8 +8182,8 @@ local function layout(items, resetScroll)
 
         local navHeight = (hasPin or completing) and (arrowSize + 17) or 0
         -- Progress stays at the bottom of the row (above any action buttons).
-        local barHeight = syncProgressBars(row, item, textLeft, rightInset, actionHeight)
-        local blockHeight = math.max(badgeSize, contentHeight, navHeight) + barHeight + actionHeight
+        local barHeight = syncProgressBars(row, item, textLeft, rightInset, actionHeight + padY)
+        local blockHeight = math.max(badgeSize, contentHeight, navHeight) + barHeight + actionHeight + (padY * 2)
         row:SetHeight(blockHeight)
 
         if #actions > 0 then
@@ -8034,6 +8203,18 @@ local function layout(items, resetScroll)
         local row = State.rows[index]
         row.__rxpbCompleting = nil
         row:SetAlpha(1)
+        if row.followIcon then
+            row.followIcon:Hide()
+        end
+        if row.followWash then
+            row.followWash:Hide()
+        end
+        if row.followRail then
+            row.followRail:Hide()
+        end
+        if row.followOutline then
+            row.followOutline:Hide()
+        end
         row:Hide()
     end
 
@@ -8094,11 +8275,16 @@ end
 -- No active guide: keep the title bar and drop the step area. A zero-height
 -- frame has no rect, so anything anchored under it would vanish too.
 State.applyGuideCollapse = function()
+    local followOpen = ns.FollowTrackedIsActive and ns.FollowTrackedIsActive()
     local collapsed = not State.editMode
         and ns.db
         and ns.db.standaloneGuide
         and not (ns.GuideId and ns.GuideId())
+        and not followOpen
     if not collapsed then
+        if followOpen and not (ns.GuideId and ns.GuideId()) then
+            header:SetText("No guide")
+        end
         if not State.guideCollapsed then
             return
         end
@@ -8198,7 +8384,22 @@ local function paintRowColors()
             else
                 r, g, b = ns.BadgeColor(index)
             end
-            styleBadge(row.badge, r, g, b)
+            if item and item.followTracked then
+                r, g, b = ns.Color("accent")
+                if row.followWash and row.followRail then
+                    local light = ns.IsLightBackground and ns.IsLightBackground()
+                    paintTexture(row.followWash, r, g, b, light and 0.10 or 0.16)
+                    row.followWash:Show()
+                    paintTexture(row.followRail, r, g, b, 0.95)
+                    row.followRail:Show()
+                end
+                if row.followIcon then
+                    row.followIcon:SetVertexColor(r, g, b, 1)
+                    row.followIcon:Show()
+                end
+            elseif row.badge:IsShown() then
+                styleBadge(row.badge, r, g, b)
+            end
             if item then
                 applyRowText(row, item, index)
                 syncProgressBars(row, item)
@@ -8533,15 +8734,17 @@ end
 
         local parts = {}
         for index, item in ipairs(items) do
-            local places = item.places
-            if type(places) ~= "table" or #places == 0 then
-                places = item.place and { item.place } or {}
+            if item and not item.moreSteps and not item.followTracked and not item.skipCompass then
+                local places = item.places
+                if type(places) ~= "table" or #places == 0 then
+                    places = item.place and { item.place } or {}
+                end
+                local chunks = {}
+                for pinIndex, place in ipairs(places) do
+                    chunks[pinIndex] = tostring(place.map or "-") .. ":" .. tostring(place.x or "-") .. ":" .. tostring(place.y or "-")
+                end
+                parts[#parts + 1] = tostring(item.number or index) .. "=" .. table.concat(chunks, ",")
             end
-            local chunks = {}
-            for pinIndex, place in ipairs(places) do
-                chunks[pinIndex] = tostring(place.map or "-") .. ":" .. tostring(place.x or "-") .. ":" .. tostring(place.y or "-")
-            end
-            parts[index] = tostring(item.number or index) .. "=" .. table.concat(chunks, ",")
         end
         local signature = table.concat(parts, "|") .. "|" .. tostring(ns.db.roundBadges)
         if signature == State.mapPins.signature then
@@ -8552,24 +8755,26 @@ end
         State.mapPins.signature = signature
 
         for index, item in ipairs(items) do
-            local places = item.places
-            if type(places) ~= "table" or #places == 0 then
-                places = item.place and { item.place } or {}
-            end
-            local _, badgeText = badgeLabel(item, index)
-            for _, place in ipairs(places) do
-                if type(place) == "table" and isNum(place.x) and isNum(place.y) then
-                    local slot = #entries + 1
-                    entries[slot] = place
-                    local frame = acquireStepMapPin(slot)
-                    paintStepMapPin(frame, index, item)
-                    frame.tipTitle = string.format("Step %s", badgeText)
-                    if place.note and place.note ~= "" then
-                        frame.tipTitle = frame.tipTitle .. " · " .. place.note
+            if item and not item.moreSteps and not item.followTracked and not item.skipCompass then
+                local places = item.places
+                if type(places) ~= "table" or #places == 0 then
+                    places = item.place and { item.place } or {}
+                end
+                local _, badgeText = badgeLabel(item, index)
+                for _, place in ipairs(places) do
+                    if type(place) == "table" and isNum(place.x) and isNum(place.y) then
+                        local slot = #entries + 1
+                        entries[slot] = place
+                        local frame = acquireStepMapPin(slot)
+                        paintStepMapPin(frame, index, item)
+                        frame.tipTitle = string.format("Step %s", badgeText)
+                        if place.note and place.note ~= "" then
+                            frame.tipTitle = frame.tipTitle .. " - " .. place.note
+                        end
+                        local x = place.x > 1 and place.x or place.x * 100
+                        local y = place.y > 1 and place.y or place.y * 100
+                        frame.tipPlace = string.format("%s  %.1f, %.1f", pinZoneName(place) or "?", x, y)
                     end
-                    local x = place.x > 1 and place.x or place.x * 100
-                    local y = place.y > 1 and place.y or place.y * 100
-                    frame.tipPlace = string.format("%s  %.1f, %.1f", pinZoneName(place) or "?", x, y)
                 end
             end
         end
@@ -8600,6 +8805,10 @@ function ns.SetTrackerChromeAlpha(alpha)
 end
 
 function ns.MarkTrackerDirty(force)
+    -- Do not wipe compass pins here. Dirty fires often for chrome/distance
+    -- refreshes; GetDisplayedStepPins already rebuilds when lastSignature or
+    -- the followed quest id changes. Clearing on every dirty made Hermes pay
+    -- ~20ms/s rebuilding pins that had not changed.
     State.trackerDirty = true
     if force then
         State.trackerForce = true
@@ -8804,7 +9013,7 @@ State.refreshTracker = function(force)
         end
         local wp = item.waypoint
         local wpText = wp and string.format("%.0f,%.0f", wp.wx, wp.wy) or "-"
-        parts[index] = tostring(item.number) .. "\t" .. item.headline .. "\t" .. table.concat(item.details or {}, "|") .. "\t" .. table.concat(item.names or {}, ",") .. "\t" .. table.concat(item.quests or {}, ",") .. "\t" .. table.concat(actionNames, ",") .. "\t" .. wpText
+        parts[index] = tostring(item.number) .. "\t" .. item.headline .. "\t" .. table.concat(item.details or {}, "|") .. "\t" .. table.concat(item.names or {}, ",") .. "\t" .. table.concat(item.quests or {}, ",") .. "\t" .. table.concat(actionNames, ",") .. "\t" .. wpText .. "\t" .. (item.followTracked and ("follow:" .. tostring(item.questId or 0)) or "")
     end
     local percentLabel = guidePercentLabel() or ""
     local signature = RG.guideTitle() .. "\n" .. percentLabel .. "\n" .. table.concat(parts, "\n")
@@ -8878,6 +9087,9 @@ State.refreshTracker = function(force)
         end
         State.notePrimaryRouteStep()
         rememberPulsePosition()
+        if ns.RefreshCompassPins then
+            ns.RefreshCompassPins()
+        end
         return
     end
 
@@ -8927,6 +9139,9 @@ State.refreshTracker = function(force)
     end
     State.notePrimaryRouteStep()
     rememberPulsePosition()
+    if ns.RefreshCompassPins then
+        ns.RefreshCompassPins()
+    end
 end
 
 local function hookMouse(frame)
@@ -9358,6 +9573,159 @@ function ns.TrackerIsShown()
     return tracker:IsShown() and true or false
 end
 
+-- Live pins for Hermes. Hermes only reads the snapshot; rebuilding happens
+-- when the tracker finishes a refresh, never on Hermes' Collect pulse.
+--
+-- Compass contract:
+--   pin.skipCompass == true -> Hermes should not draw a Waynotes badge
+-- Keep helpers off the main chunk: Replace.lua is at Lua 5.1's 200-local cap.
+State.compassPinCache = State.compassPinCache or {
+    pinKey = nil,
+    skipQuest = nil,
+    pins = {},
+    origin = nil,
+    generation = 0,
+}
+
+ns.CompassPinsLive = true
+
+function ns.InvalidateCompassPins()
+    State.compassPinCache.pinKey = nil
+end
+
+function ns.RefreshCompassPins()
+    local cache = State.compassPinCache
+    local function skipQuestId()
+        if not (ns.db and ns.db.followTrackedQuest and ns.GetTrackedQuestId) then
+            return nil
+        end
+        local questId = ns.GetTrackedQuestId()
+        if type(questId) ~= "number" or questId <= 0 then
+            return nil
+        end
+        return questId
+    end
+    local function skipsItem(item, questId)
+        if not item or item.moreSteps then
+            return true
+        end
+        if item.skipCompass or item.followTracked then
+            return true
+        end
+        if not questId then
+            return false
+        end
+        if item.questId == questId then
+            return true
+        end
+        if type(item.stepQuests) == "table" then
+            for _, entry in ipairs(item.stepQuests) do
+                if entry and entry.id == questId then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+    local function originPoint()
+        if type(UnitPosition) ~= "function" then
+            return nil
+        end
+        local posY, posX, _, instance = UnitPosition("player")
+        if type(posX) == "number" and type(posY) == "number" then
+            return { x = posX, y = posY, instance = instance }
+        end
+    end
+
+    -- Pin identity only (badge + rounded waypoint). Ignores kill-count signature
+    -- noise that changes every mob and was forcing useless rebuilds.
+    local questId = skipQuestId()
+    local origin = originPoint()
+    local pinstance = origin and origin.instance
+    local pins = {}
+    local keyParts = {}
+
+    if tracker:IsShown() and type(State.rows) == "table" then
+        for index = 1, #State.rows do
+            local row = State.rows[index]
+            if row and row:IsShown() and not row.__rxpbCompleting then
+                local item = row.__rxpbItem
+                if not skipsItem(item, questId) then
+                    local badgeText = row.badge and row.badge.text and row.badge.text:GetText()
+                    if badgeText ~= "+" and badgeText ~= "-" then
+                        local wp = row.arrow and row.arrow.__rxpbWp
+                        if (not wp or type(wp.wx) ~= "number") and type(row.tipWaypoint) == "table" then
+                            wp = row.tipWaypoint
+                        end
+                        if type(wp) == "table" and type(wp.wx) == "number" and type(wp.wy) == "number" then
+                            local r, g, b = 0.85, 0.65, 0.2
+                            if ns.BadgeColor then
+                                r, g, b = ns.BadgeColor(index)
+                            end
+                            local number = tonumber(badgeText)
+                            if not number or number <= 0 then
+                                number = index
+                            end
+                            local qx = math.floor(wp.wx + 0.5)
+                            local qy = math.floor(wp.wy + 0.5)
+                            keyParts[#keyParts + 1] = string.format("%s:%d:%d:%s", tostring(badgeText or number), qx, qy, tostring(row.questId or (item and item.questId) or 0))
+                            pins[#pins + 1] = {
+                                index = index,
+                                pinIndex = 1,
+                                number = number,
+                                text = badgeText or tostring(number),
+                                name = row.tipTitle,
+                                questName = item and item.questName,
+                                questId = row.questId or (item and item.questId),
+                                x = wp.wx,
+                                y = wp.wy,
+                                instance = wp.instance or pinstance,
+                                r = r,
+                                g = g,
+                                b = b,
+                                round = ns.db and ns.db.roundBadges and true or false,
+                                skipCompass = false,
+                            }
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    local pinKey = table.concat(keyParts, ";") .. "#" .. tostring(questId or 0)
+    if cache.pins and cache.pinKey == pinKey then
+        cache.origin = origin or cache.origin
+        cache.skipQuest = questId
+        return
+    end
+
+    cache.pinKey = pinKey
+    cache.skipQuest = questId
+    cache.pins = pins
+    cache.origin = origin
+    cache.generation = (cache.generation or 0) + 1
+end
+
+-- Hermes polls this. Always return the last snapshot; never rebuild here.
+-- Origin is refreshed with UnitPosition so bearings track movement between
+-- tracker updates without touching pin lists.
+function ns.GetDisplayedStepPins()
+    local cache = State.compassPinCache
+    if type(UnitPosition) == "function" then
+        local posY, posX, _, instance = UnitPosition("player")
+        if type(posX) == "number" and type(posY) == "number" then
+            cache.origin = { x = posX, y = posY, instance = instance }
+        end
+    end
+    return {
+        pins = cache.pins or {},
+        origin = cache.origin,
+        generation = cache.generation or 0,
+        live = true,
+    }
+end
+
 -- /waynotes perf [seconds] [spikeMs]
 -- Samples tracker OnUpdate work, prints live spikes, then summarizes maxes.
 UI.PERF_SPIKE_MS = 8
@@ -9454,7 +9822,7 @@ function State.finishPerf()
     end)
 
     DEFAULT_CHAT_FRAME:AddMessage(string.format(
-        "|cffffd100Waynotes perf|r %.2f ms/s total over %.0fs · %d spikes (>= %.1f ms)",
+        "|cffffd100Waynotes perf|r %.2f ms/s total over %.0fs - %d spikes (>= %.1f ms)",
         total / span,
         span,
         spikeTotal,
@@ -9470,7 +9838,7 @@ function State.finishPerf()
         local maxMs = maxes[key] or 0
         local spikeN = spikes[key] or 0
         DEFAULT_CHAT_FRAME:AddMessage(string.format(
-            "|cffffd100Waynotes perf|r   %s: max %.1f ms · %.2f ms/s · %d spikes · %.1f calls/s",
+            "|cffffd100Waynotes perf|r   %s: max %.1f ms - %.2f ms/s - %d spikes - %.1f calls/s",
             key,
             maxMs,
             perf[key] / span,

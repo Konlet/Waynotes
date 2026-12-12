@@ -21,6 +21,8 @@ local painted = false
 local cachedEntries
 local cachedGuideId
 local rowsLaidOut = false
+-- Bumped when the player scrolls, so a deferred pin does not yank them back.
+local scrollGen = 0
 
 local function tracker()
     return _G.WaynotesTracker
@@ -341,24 +343,89 @@ local function acquireRow(index)
     return row
 end
 
+-- Guide step numbers are not row numbers. Inapplicable steps are left out of
+-- the list, so scrolling by the step index lands on whatever row now sits in
+-- that slot (usually the next step).
+local function rowForStep(stepIndex)
+    if type(stepIndex) ~= "number" then
+        return nil
+    end
+    for index, row in ipairs(rows) do
+        if row:IsShown() and row.stepIndex == stepIndex then
+            return index
+        end
+    end
+end
+
+local function visualRow(current)
+    local exact = rowForStep(current)
+    if exact then
+        return exact
+    end
+    for index, row in ipairs(rows) do
+        if row:IsShown() and type(row.stepIndex) == "number" and row.stepIndex > current then
+            return index
+        end
+    end
+end
+
 local function scrollToCurrent(current)
     if not scroll or type(current) ~= "number" or current < 1 then
         return
     end
-    local view = scroll:GetHeight() or HEIGHT
-    local content = body:GetHeight() or 0
-    local maxScroll = content - view
-    if maxScroll < 0 then
-        maxScroll = 0
+    local rowIndex = visualRow(current)
+    if not rowIndex then
+        return
     end
-    local offset = (current - 1) * ROW
-    if offset < 0 then
-        offset = 0
-    elseif offset > maxScroll then
-        offset = maxScroll
+    local want = (rowIndex - 1) * ROW
+    local gen = scrollGen
+    local tries = 0
+    local function apply()
+        if gen ~= scrollGen or not scroll then
+            return true
+        end
+        tries = tries + 1
+        -- GetHeight() is 0 until the frame has laid out; 0 is truthy, so do
+        -- not use "or HEIGHT" here.
+        local view = scroll:GetHeight() or 0
+        if view < 1 then
+            view = HEIGHT - PAD * 2
+        end
+        local content = body:GetHeight() or 0
+        local maxScroll = content - view
+        if maxScroll < 0 then
+            maxScroll = 0
+        end
+        local offset = want
+        if offset < 0 then
+            offset = 0
+        elseif offset > maxScroll then
+            offset = maxScroll
+        end
+        -- SetHeight on the scroll child does not update the scroll range
+        -- until the next layout. SetVerticalScroll clamps to that stale
+        -- range (often 0 right after a reload).
+        local range = scroll:GetVerticalScrollRange() or 0
+        if maxScroll > 1 and range + 1 < offset and tries < 8 then
+            return false
+        end
+        if range > 0 and offset > range then
+            offset = range
+        end
+        scroll:SetVerticalScroll(offset)
+        updateScrollThumb()
+        local got = scroll:GetVerticalScroll() or 0
+        return math.abs(got - offset) < 1 or tries >= 8
     end
-    scroll:SetVerticalScroll(offset)
-    updateScrollThumb()
+    if apply() then
+        scroll:SetScript("OnUpdate", nil)
+        return
+    end
+    scroll:SetScript("OnUpdate", function(self)
+        if apply() then
+            self:SetScript("OnUpdate", nil)
+        end
+    end)
 end
 
 local function ensurePanel()
@@ -411,6 +478,8 @@ local function ensurePanel()
     scrollThumb:SetTexture("Interface\\BUTTONS\\WHITE8X8")
 
     local function onWheel(_, delta)
+        scrollGen = scrollGen + 1
+        scroll:SetScript("OnUpdate", nil)
         local view = scroll:GetHeight() or 1
         local content = body:GetHeight() or 0
         local maxScroll = content - view
@@ -486,6 +555,10 @@ end
 
 function ns.RefreshStepList(force)
     if not enabled() then
+        scrollGen = scrollGen + 1
+        if scroll then
+            scroll:SetScript("OnUpdate", nil)
+        end
         if panel then
             panel:Hide()
         end
@@ -545,15 +618,18 @@ function ns.RefreshStepList(force)
     end
 
     -- Cheap path: same guide, only the active step moved.
+    -- rows[] is packed, so the guide step index is not the slot.
     if not rebuilt and currentChanged and rowsLaidOut then
-        if type(previousCurrent) == "number" and rows[previousCurrent] then
-            paintRow(rows[previousCurrent], current, false)
+        local previousRow = rowForStep(previousCurrent)
+        if previousRow then
+            paintRow(rows[previousRow], current, false)
         end
-        if type(current) == "number" and rows[current] then
-            paintRow(rows[current], current, false)
+        local currentRow = rowForStep(current)
+        if currentRow then
+            paintRow(rows[currentRow], current, false)
         end
-        scrollToCurrent(current)
         panel:Show()
+        scrollToCurrent(current)
         local hostAlpha = host:GetAlpha()
         if type(hostAlpha) == "number" then
             panel:SetAlpha(hostAlpha)

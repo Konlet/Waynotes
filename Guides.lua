@@ -2004,23 +2004,23 @@ local function grindProgressLine(step)
     local cur = UnitXP and UnitXP("player") or 0
     local maxXp = UnitXPMax and UnitXPMax("player") or 0
     if grindStepDone(step) then
-        return string.format("Level %d � done", target)
+        return string.format("Level %d - done", target)
     end
     if level < target then
         if type(maxXp) == "number" and maxXp > 0 then
-            return string.format("Level %d � %d/%d XP (to %d)", level, cur, maxXp, target)
+            return string.format("Level %d - %d/%d XP (to %d)", level, cur, maxXp, target)
         end
         return string.format("Level %d (to %d)", level, target)
     end
     local threshold = grindXpThreshold(step, maxXp)
     if not threshold then
-        return string.format("Level %d � done", target)
+        return string.format("Level %d - done", target)
     end
     local goal = math.floor(threshold + 0.5)
     if type(maxXp) == "number" and maxXp > 0 then
-        return string.format("Level %d � %d/%d XP", level, cur, goal)
+        return string.format("Level %d - %d/%d XP", level, cur, goal)
     end
-    return string.format("Level %d � %d XP", level, goal)
+    return string.format("Level %d - %d XP", level, goal)
 end
 
 -- True when every applicable quest-gated step in a linked guide is finished.
@@ -3023,25 +3023,34 @@ function ns.GuideCatchUp()
     return moved
 end
 
--- Light pulse: only arrival-check travel steps. Quest progress is event-driven.
+-- Light pulse: arrival-check travel steps, and drop auto-stickies the player
+-- has walked away from. Quest progress stays event-driven.
 function ns.GuidePulseTravel()
+    local cleared = false
+    if ns.GuidePruneAwayUserStickies then
+        cleared = ns.GuidePruneAwayUserStickies() and true or false
+    end
+    if cleared then
+        partySyncBroadcast()
+    end
     local guide = activeGuide()
     if not guide then
-        return false
+        return cleared
     end
     local entry = progress(guide.id)
     local step = guide.steps[entry.step]
     if not step or not stepApplies(step) then
-        return false
+        return cleared
     end
     local travel = step.when == "travel"
         or (ns.TravelIsTravelStep and ns.TravelIsTravelStep(step))
         or (ns.TravelIsFlightPathStep and ns.TravelIsFlightPathStep(step))
         or (ns.TravelIsHearthBindStep and ns.TravelIsHearthBindStep(step))
     if not travel then
-        return false
+        return cleared
     end
-    return ns.GuideCatchUp()
+    local moved = ns.GuideCatchUp()
+    return moved or cleared
 end
 
 inferLevels = function(name, id)
@@ -5274,6 +5283,99 @@ function ns.GuideObjectives()
     return items
 end
 
+-- Authored-pin fallback for Hermes when tracker rows are not available yet.
+-- Replace.lua overwrites ns.GetDisplayedStepPins with the live-row version.
+function ns.GetDisplayedStepPinsFromGuide()
+    if not ns.db or (not ns.db.standaloneGuide and not ns.db.replaceGuide) then
+        return { pins = {}, origin = nil }
+    end
+
+    local items
+    if ns.RG and type(ns.RG.collectObjectives) == "function" then
+        local ok, value = pcall(ns.RG.collectObjectives)
+        if ok and type(value) == "table" then
+            items = value
+        end
+    end
+    if type(items) ~= "table" and ns.db.standaloneGuide then
+        local ok, value = pcall(ns.GuideObjectives)
+        if ok and type(value) == "table" then
+            items = value
+        end
+    end
+    if type(items) ~= "table" then
+        return { pins = {}, origin = nil }
+    end
+
+    local px, py, pinstance
+    if ns.PlayerWorldPoint then
+        px, py, pinstance = ns.PlayerWorldPoint()
+    end
+    local origin
+    if type(px) == "number" and type(py) == "number" then
+        origin = { x = px, y = py, instance = pinstance }
+    end
+
+    local pins = {}
+    for index, item in ipairs(items) do
+        -- skipCompass / followTracked: Hermes leaves those to Questie icons.
+        if item and not item.moreSteps and not item.followTracked and not item.skipCompass then
+            local places = item.places
+            if type(places) ~= "table" or #places == 0 then
+                places = item.place and { item.place } or {}
+            end
+            local number = (item.number and item.number > 0) and item.number or index
+            local headline = item.headline
+            if type(headline) == "string" and ns.RG and ns.RG.plainText then
+                headline = ns.RG.plainText(headline) or headline
+            end
+            local r, g, b = 0.85, 0.65, 0.2
+            if ns.BadgeColor then
+                r, g, b = ns.BadgeColor(index)
+            end
+            for pinIndex, place in ipairs(places) do
+                if type(place) == "table" and type(place.x) == "number" and type(place.y) == "number" then
+                    local wx, wy, instance
+                    if #places == 1 and type(item.waypoint) == "table"
+                        and type(item.waypoint.wx) == "number" and type(item.waypoint.wy) == "number" then
+                        wx, wy, instance = item.waypoint.wx, item.waypoint.wy, item.waypoint.instance
+                    elseif ns.PinToPlayerWorld then
+                        wx, wy, instance = ns.PinToPlayerWorld(place.map, place.x, place.y, place.zone)
+                    end
+                    if type(wx) == "number" and type(wy) == "number" then
+                        pins[#pins + 1] = {
+                            index = index,
+                            pinIndex = pinIndex,
+                            number = number,
+                            text = tostring(number),
+                            name = headline,
+                            questName = item.questName,
+                            questId = item.questId,
+                            note = place.note,
+                            map = place.map,
+                            mapX = place.x,
+                            mapY = place.y,
+                            zone = place.zone,
+                            x = wx,
+                            y = wy,
+                            instance = instance,
+                            r = r,
+                            g = g,
+                            b = b,
+                            round = ns.db.roundBadges and true or false,
+                        }
+                    end
+                end
+            end
+        end
+    end
+    return { pins = pins, origin = origin }
+end
+
+-- Do not assign GetDisplayedStepPins here. Replace.lua owns the live row-based
+-- API Hermes polls. Leaving the expensive FromGuide fallback as the default
+-- made every Hermes collect cost ~20ms (GuideObjectives + PinToPlayerWorld).
+
 local MENU_WIDTH = 320
 local MENU_MAX_HEIGHT = 420
 local MENU_SCROLL_STEP = 28
@@ -5663,7 +5765,7 @@ local function acquireRow(index)
                 local band = guideLevelBand(guide)
                 local label, r, g, b = guideDifficultyInfo(guide)
                 if band ~= "" and label then
-                    GameTooltip:AddLine(string.format("Levels %s � %s", band, label), r, g, b, true)
+                    GameTooltip:AddLine(string.format("Levels %s - %s", band, label), r, g, b, true)
                 elseif label then
                     GameTooltip:AddLine("Difficulty: " .. label, r, g, b, true)
                 elseif band ~= "" then
@@ -6226,7 +6328,7 @@ presentMenu = function(keepScroll)
             tipBits[#tipBits + 1] = recommendNote or "Recommended for your level"
         end
         if #tipBits > 0 then
-            row.tipDetail = table.concat(tipBits, "  �  ")
+            row.tipDetail = table.concat(tipBits, "  -  ")
         end
         if isCurrent then
             paintMenuLabel(row.label, accentR, accentG, accentB)
@@ -6966,6 +7068,91 @@ local function findOffStepForQuest(guide, currentIndex, questId)
     return bestIndex
 end
 
+function ns.QuestObjectivesDone(id)
+    return questObjectivesDone(id)
+end
+
+function ns.QuestLogObjectiveLines(id, objectiveIndex)
+    return logObjectives(id, objectiveIndex)
+end
+
+function ns.BuildGuideObjectiveItem(step)
+    if type(step) ~= "table" then
+        return nil
+    end
+    return buildItem(step, true)
+end
+
+-- Best unfinished guide step for a quest id. Prefers turn-in when objectives
+-- are done, otherwise an objectives step. Current guide first, then others.
+function ns.FindGuideStepForQuest(questId)
+    questId = tonumber(questId)
+    if not questId or questId <= 0 then
+        return nil
+    end
+    local preferTurnIn = questObjectivesDone(questId)
+    local function score(step)
+        local when = step.when
+        if preferTurnIn then
+            if when == "complete" then
+                return 4
+            end
+            if when == "objectives" or when == nil then
+                return 2
+            end
+            return 1
+        end
+        if when == "objectives" or when == nil then
+            return 4
+        end
+        if when == "complete" then
+            return 2
+        end
+        if when == "accept" then
+            return 1
+        end
+        return 3
+    end
+    local function search(guide, currentIndex)
+        if not guide or type(guide.steps) ~= "table" then
+            return nil
+        end
+        local bestStep
+        local bestScore
+        local bestDist
+        for index, step in ipairs(guide.steps) do
+            if stepApplies(step) and stepHasQuest(step, questId) and not stepDone(step) and questApplies(questId) then
+                local s = score(step)
+                local dist = type(currentIndex) == "number" and math.abs(index - currentIndex) or index
+                if not bestStep or s > bestScore or (s == bestScore and dist < bestDist) then
+                    bestStep = step
+                    bestScore = s
+                    bestDist = dist
+                end
+            end
+        end
+        return bestStep
+    end
+    local guide = activeGuide()
+    local current = guide and progress(guide.id).step
+    local step = search(guide, current)
+    if step then
+        return step
+    end
+    local list = ns.GuideList and ns.GuideList()
+    if type(list) ~= "table" then
+        return nil
+    end
+    for _, other in ipairs(list) do
+        if not guide or other.id ~= guide.id then
+            step = search(other, nil)
+            if step then
+                return step
+            end
+        end
+    end
+end
+
 clearOffStepOffer = function(silent)
     if not pendingOffStepOffer then
         return
@@ -7345,17 +7532,56 @@ end
 -- catchUp (not a new chunk local) because Guides.lua is at the Lua local cap.
 -- Bag-only LOOT/PICK lines often never change the quest-log snap, so bag count
 -- increases are watched separately (Beast Entrails, mushrooms, etc.).
+-- Auto-stickies remember the player's world point at the moment they were
+-- added and drop once the player leaves that area (not the step's pins).
 do
+    local USER_STICKY_LEAVE_YARDS = 300
+    local USER_STICKY_LEAVE_SQ = USER_STICKY_LEAVE_YARDS * USER_STICKY_LEAVE_YARDS
+
+    local function stickyOriginPoint()
+        if not ns.PlayerWorldPoint then
+            return nil
+        end
+        local x, y, instance = ns.PlayerWorldPoint()
+        if type(x) ~= "number" or type(y) ~= "number" then
+            return nil
+        end
+        return { x = x, y = y, instance = instance }
+    end
+
+    local function stickyOriginTooFar(origin)
+        -- Legacy `true` stickies (and remote mirrors) have no leave-origin.
+        if type(origin) ~= "table" or type(origin.x) ~= "number" or type(origin.y) ~= "number" then
+            return false
+        end
+        if not ns.PlayerWorldPoint then
+            return false
+        end
+        local px, py, pinstance = ns.PlayerWorldPoint()
+        if type(px) ~= "number" or type(py) ~= "number" then
+            return false
+        end
+        if type(origin.instance) == "number" and type(pinstance) == "number"
+            and origin.instance ~= pinstance then
+            return true
+        end
+        local dx, dy = px - origin.x, py - origin.y
+        return (dx * dx + dy * dy) > USER_STICKY_LEAVE_SQ
+    end
+
     local function pruneUserStickies(guide, entry)
         if type(entry.sticky) ~= "table" then
-            return
+            return false
         end
+        local removed = false
         for index in pairs(entry.sticky) do
             local step = guide.steps[index]
-            if not step or stepDone(step) then
+            if not step or stepDone(step) or stickyOriginTooFar(entry.sticky[index]) then
                 entry.sticky[index] = nil
+                removed = true
             end
         end
+        return removed
     end
 
     local function markUserSticky(entry, index)
@@ -7368,8 +7594,34 @@ do
         if entry.sticky[index] then
             return false
         end
-        entry.sticky[index] = true
+        -- Prefer a leave-origin; fall back to bare true if position is unknown.
+        entry.sticky[index] = stickyOriginPoint() or true
         return true
+    end
+
+    ns.GuidePruneAwayUserStickies = function()
+        if not ns.UsingStandalone or not ns.UsingStandalone() then
+            return false
+        end
+        local guide = activeGuide()
+        if not guide then
+            return false
+        end
+        local entry = progress(guide.id)
+        if type(entry.sticky) ~= "table" then
+            return false
+        end
+        local anyOrigin = false
+        for _, origin in pairs(entry.sticky) do
+            if type(origin) == "table" then
+                anyOrigin = true
+                break
+            end
+        end
+        if not anyOrigin then
+            return false
+        end
+        return pruneUserStickies(guide, entry)
     end
 
     local function isBagCollectLine(line)
@@ -7570,7 +7822,7 @@ do
             return
         end
         local entry = progress(guide.id)
-        pruneUserStickies(guide, entry)
+        local pruned = pruneUserStickies(guide, entry)
         local current = entry.step
         local added = false
         opts = type(opts) == "table" and opts or nil
@@ -7603,8 +7855,11 @@ do
         catchUp.bagSnap = afterBag
         catchUp.bagSnapReady = true
 
-        if added then
+        if added or pruned then
             markStepsDirty(false)
+            if pruned then
+                partySyncBroadcast()
+            end
         end
     end
 end
@@ -7996,12 +8251,18 @@ catchUp.watcher:SetScript("OnEvent", function(_, event, name)
                 ns.GuideEnsure()
             end
         end
+        if ns.GuidePruneAwayUserStickies and ns.GuidePruneAwayUserStickies() then
+            partySyncBroadcast()
+        end
         queueCatchUp(0.5, false)
         queueDungeonCheck(0.75)
         markStepsDirty(true)
         return
     end
     if event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
+        if ns.GuidePruneAwayUserStickies and ns.GuidePruneAwayUserStickies() then
+            partySyncBroadcast()
+        end
         markStepsDirty(false)
         return
     end

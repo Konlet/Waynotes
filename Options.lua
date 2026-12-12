@@ -1007,6 +1007,7 @@ local function build(parent)
     local hardcore = createCheck(body, "Hardcore steps", "Follows the hardcore branch of a guide and hides the softcore branch.", "hardcoreGuide")
     local offStep = createCheck(body, "Suggest jump on other-step progress", "When you kill or advance an objective that belongs to another step in the active guide, shows a notice at the bottom-right of the guide. Click it to jump there, or right-click (or the x) to dismiss. Shift-right-click disables suggestions.", "promptOffStepJump")
     local dungeonGuide = createCheck(body, "Suggest dungeon guide on enter", "When you enter a dungeon, asks if you want to load the matching dungeon guide. Turn this back on after choosing Don't Ask Again.", "promptDungeonGuide")
+    local followTracked = createCheck(body, "Follow tracked quest", "Pins a stickied step at the bottom of the tracker for the quest you are super-tracking in the default quest log. Clears when you untrack. Uses matching guide steps when available, otherwise QuestieDB pins and objectives.", "followTrackedQuest")
 
     local lastRxpOptionsVisible
     local function layoutGuideSection(force)
@@ -1039,6 +1040,8 @@ local function build(parent)
         placeCheck(offStep, body, y)
         y = y - 28
         placeCheck(dungeonGuide, body, y)
+        y = y - 28
+        placeCheck(followTracked, body, y)
         y = y - 28
         finishSection(guideSection, y)
         if relayoutSections then

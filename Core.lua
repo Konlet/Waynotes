@@ -1,5 +1,8 @@
 local addonName, ns = ...
 
+-- Other addons (Hermes) look up this table for guide pins and helpers.
+_G.Waynotes = ns
+
 local busy = 0
 local hookedBackdrop = {}
 local hookedListAlpha = {}
@@ -113,6 +116,7 @@ ns.defaults = {
     autoProgress = true,
     promptOffStepJump = true,
     promptDungeonGuide = true,
+    followTrackedQuest = false,
     hideTracker = false,
     showMinimapButton = true,
     minimapPos = 220,
@@ -877,6 +881,7 @@ local boolKeys = {
     autoProgress = true,
     promptOffStepJump = true,
     promptDungeonGuide = true,
+    followTrackedQuest = true,
     hideTracker = true,
     showMinimapButton = true,
 }

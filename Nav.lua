@@ -1483,6 +1483,11 @@ local function copyResolved(entry, pin, wx, wy, instance)
     return dest
 end
 
+-- Public API: player world point in the same space PinToPlayerWorld uses.
+function ns.PlayerWorldPoint()
+    return playerPoint()
+end
+
 -- Public API: target state
 
 local function notifyChanged()
