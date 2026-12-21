@@ -5,6 +5,8 @@ local _, ns = ...
 
 local state = {
     questId = nil,
+    done = nil,
+    missingPin = false,
 }
 
 local function settingOn()
@@ -123,24 +125,46 @@ local function worldPoint(pin)
     return { wx = wx, wy = wy, instance = instance }
 end
 
-local function alreadyListed(items, questId, stepIndex)
+local function itemHasQuest(item, questId)
+    if item.questId == questId then
+        return true
+    end
+    if type(item.stepQuests) == "table" then
+        for _, entry in ipairs(item.stepQuests) do
+            if entry and entry.id == questId then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function itemLooksTurnIn(item)
+    if type(item) ~= "table" then
+        return false
+    end
+    if type(item.headline) == "string" and item.headline:find("Turn in", 1, true) then
+        return true
+    end
+    return false
+end
+
+-- Hide the follow row when the tracker already shows this quest. After
+-- objectives finish, keep showing follow unless a listed row is already the
+-- turn-in (the kill/collect step can stay listed with auto-progress off).
+local function alreadyListed(items, questId, stepIndex, done)
     if type(items) ~= "table" then
         return false
     end
     for _, item in ipairs(items) do
         if item and not item.moreSteps and not item.followTracked then
-            if type(stepIndex) == "number" and item.stepIndex == stepIndex then
-                return true
-            end
-            if item.questId == questId then
-                return true
-            end
-            if type(item.stepQuests) == "table" then
-                for _, entry in ipairs(item.stepQuests) do
-                    if entry and entry.id == questId then
-                        return true
-                    end
+            local sameStep = type(stepIndex) == "number" and item.stepIndex == stepIndex
+            if done then
+                if sameStep or (itemHasQuest(item, questId) and itemLooksTurnIn(item)) then
+                    return true
                 end
+            elseif sameStep or itemHasQuest(item, questId) then
+                return true
             end
         end
     end
@@ -160,6 +184,176 @@ local function attachPin(item, pin)
     item.places = { place }
     item.place = place
     item.waypoint = worldPoint(pin)
+    item.travel = nil
+end
+
+local function clearPin(item)
+    if type(item) ~= "table" then
+        return
+    end
+    item.places = nil
+    item.place = nil
+    item.waypoint = nil
+    item.travel = nil
+end
+
+local function stepHasAuthoredPin(step)
+    if type(step) ~= "table" then
+        return false
+    end
+    if type(step.map) == "number" and type(step.x) == "number" and type(step.y) == "number" then
+        return true
+    end
+    if type(step.pins) == "table" then
+        for _, entry in ipairs(step.pins) do
+            if type(entry) == "table" and type(entry.x) == "number" and type(entry.y) == "number" then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function makeGamePin(mapId, x, y)
+    if type(mapId) ~= "number" or mapId <= 0 then
+        return nil
+    end
+    if type(x) ~= "number" or type(y) ~= "number" then
+        return nil
+    end
+    if x < 0 or y < 0 or (x <= 0 and y <= 0) then
+        return nil
+    end
+    if x <= 1 and y <= 1 then
+        x = x * 100
+        y = y * 100
+    end
+    return {
+        map = mapId,
+        x = x,
+        y = y,
+        zone = ns.MapName and ns.MapName(mapId) or nil,
+    }
+end
+
+local function isBroadMap(mapId)
+    if not (C_Map and C_Map.GetMapInfo and type(mapId) == "number" and mapId > 0) then
+        return false
+    end
+    local ok, info = pcall(C_Map.GetMapInfo, mapId)
+    return ok and type(info) == "table" and type(info.mapType) == "number" and info.mapType <= 2
+end
+
+local function questPinOnMap(questId, mapId)
+    if not (C_QuestLog and C_QuestLog.GetQuestsOnMap and type(mapId) == "number" and mapId > 0) then
+        return nil
+    end
+    local ok, quests = pcall(C_QuestLog.GetQuestsOnMap, mapId)
+    if not ok or type(quests) ~= "table" then
+        return nil
+    end
+    for _, info in ipairs(quests) do
+        if type(info) == "table" and info.questID == questId and not info.isQuestStart then
+            local pin = makeGamePin(info.mapID or mapId, info.x, info.y)
+            if pin then
+                return pin
+            end
+        end
+    end
+end
+
+-- Read Blizzard's own objective/turn-in waypoint for this quest without
+-- mutating the world map's POI map selection.
+local function gameQuestPin(questId, done)
+    local broadPin
+    if C_QuestLog and C_QuestLog.GetNextWaypoint then
+        local ok, mapId, x, y = pcall(C_QuestLog.GetNextWaypoint, questId)
+        if ok then
+            local pin = makeGamePin(mapId, x, y)
+            if pin then
+                if not isBroadMap(mapId) then
+                    return pin
+                end
+                broadPin = pin
+            end
+        end
+    end
+    local playerMap
+    if C_Map and C_Map.GetBestMapForUnit then
+        local ok, mapId = pcall(C_Map.GetBestMapForUnit, "player")
+        if ok and type(mapId) == "number" and mapId > 0 then
+            playerMap = mapId
+        end
+    end
+    if playerMap and C_QuestLog and C_QuestLog.GetNextWaypointForMap then
+        local ok, x, y = pcall(C_QuestLog.GetNextWaypointForMap, questId, playerMap)
+        if ok then
+            local pin = makeGamePin(playerMap, x, y)
+            if pin then
+                return pin
+            end
+        end
+    end
+    local poiMap
+    if C_QuestLog and C_QuestLog.GetMapForQuestPOIs then
+        local ok, mapId = pcall(C_QuestLog.GetMapForQuestPOIs)
+        if ok and type(mapId) == "number" and mapId > 0 then
+            poiMap = mapId
+        end
+    end
+    if playerMap then
+        local pin = questPinOnMap(questId, playerMap)
+        if pin then
+            return pin
+        end
+    end
+    if poiMap and poiMap ~= playerMap then
+        local pin = questPinOnMap(questId, poiMap)
+        if pin then
+            return pin
+        end
+    end
+    if QuestPOIGetIconInfo then
+        local ok, completed, x, y = pcall(QuestPOIGetIconInfo, questId)
+        if ok and (done or not completed) then
+            local pin = makeGamePin(poiMap or playerMap, x, y)
+            if pin then
+                return pin
+            end
+        end
+    end
+    return broadPin
+end
+
+-- Incomplete: curated guide objective pin, QuestieDB objective pin, then the
+-- game's own waypoint/POI. Never fall back to the quest giver (usually turn-in)
+-- while objectives are still open.
+local function attachFollowPin(item, questId, step)
+    local done = ns.QuestObjectivesDone and ns.QuestObjectivesDone(questId)
+    local facts = ns.QuestFacts and ns.QuestFacts(questId)
+    if done then
+        if step and step.when == "complete" and stepHasAuthoredPin(step) and item.places and #item.places > 0 then
+            return
+        end
+        local pin = (facts and facts.turnInPin)
+            or gameQuestPin(questId, true)
+            or (facts and facts.pin)
+        if pin then
+            attachPin(item, pin)
+        else
+            clearPin(item)
+        end
+        return
+    end
+    if step and (step.when == "objectives" or step.when == nil) and stepHasAuthoredPin(step) and item.places and #item.places > 0 then
+        return
+    end
+    local pin = (facts and facts.objectivePin) or gameQuestPin(questId, false)
+    if pin then
+        attachPin(item, pin)
+    else
+        clearPin(item)
+    end
 end
 
 local function syntheticItem(questId)
@@ -219,12 +413,8 @@ local function syntheticItem(questId)
         if facts.turnIn and facts.turnIn.name then
             item.names[#item.names + 1] = facts.turnIn.name
         end
-        if done then
-            attachPin(item, facts.turnInPin or facts.pin)
-        else
-            attachPin(item, facts.pin or facts.turnInPin)
-        end
     end
+    attachFollowPin(item, questId, nil)
     return item
 end
 
@@ -243,17 +433,20 @@ local function guideItem(questId, step)
     if not item.questName then
         item.questName = questName(questId)
     end
-    if (not item.places or #item.places == 0) and ns.QuestFacts then
-        local facts = ns.QuestFacts(questId)
-        if facts then
-            local done = ns.QuestObjectivesDone and ns.QuestObjectivesDone(questId)
-            if done then
-                attachPin(item, facts.turnInPin or facts.pin)
-            else
-                attachPin(item, facts.pin or facts.turnInPin)
+    -- Guide stickies often own one board (objective = N or a single LOOT detail)
+    -- for routing. Following the quest from the log should still show every
+    -- unfinished objective (Badlands Reagent Run: gizzard + fang + shard).
+    if ns.QuestLogObjectiveLines then
+        local lines = ns.QuestLogObjectiveLines(questId)
+        local shown = type(item.details) == "table" and #item.details or 0
+        if type(lines) == "table" and #lines > shown then
+            item.details = lines
+            if step.objective or #lines > 1 then
+                item.headline = questName(questId)
             end
         end
     end
+    attachFollowPin(item, questId, step)
     return item
 end
 
@@ -267,22 +460,33 @@ end
 
 function ns.AppendFollowTrackedObjective(items)
     if type(items) ~= "table" or not settingOn() then
+        state.missingPin = false
         return items
     end
     local questId = ns.GetTrackedQuestId()
     state.questId = questId
     if not questId or not questStillOn(questId) then
+        state.missingPin = false
         return items
     end
+    local done = ns.QuestObjectivesDone and ns.QuestObjectivesDone(questId)
+    state.done = done and true or false
     local step = ns.FindGuideStepForQuest and ns.FindGuideStepForQuest(questId)
     local stepIndex = step and step.index
-    if alreadyListed(items, questId, stepIndex) then
+    if alreadyListed(items, questId, stepIndex, done) then
+        state.missingPin = false
         return items
+    end
+    -- Objectives finished but no turn-in guide step: still switch the pin.
+    if done and (not step or step.when ~= "complete") then
+        step = nil
     end
     local item = guideItem(questId, step) or syntheticItem(questId)
     if not item then
+        state.missingPin = false
         return items
     end
+    state.missingPin = not (item.places and #item.places > 0)
     -- Keep above the "More steps..." chrome so the pin is the last content row.
     local moreIndex
     for index, entry in ipairs(items) do
@@ -301,8 +505,9 @@ end
 
 local function noteTrackedQuest()
     if not settingOn() then
-        if state.questId ~= nil then
+        if state.questId ~= nil or state.done ~= nil then
             state.questId = nil
+            state.done = nil
             markDirty()
         end
         return
@@ -311,8 +516,10 @@ local function noteTrackedQuest()
     if not questId or not questStillOn(questId) then
         questId = nil
     end
-    if questId ~= state.questId then
+    local done = questId and ns.QuestObjectivesDone and ns.QuestObjectivesDone(questId) and true or false
+    if questId ~= state.questId or done ~= state.done then
         state.questId = questId
+        state.done = done
         markDirty()
     end
 end
@@ -325,12 +532,23 @@ do
     watcher:RegisterEvent("QUEST_ACCEPTED")
     watcher:RegisterEvent("QUEST_TURNED_IN")
     watcher:RegisterEvent("QUEST_REMOVED")
+    pcall(watcher.RegisterEvent, watcher, "QUEST_COMPLETE")
+    pcall(watcher.RegisterEvent, watcher, "QUEST_WATCH_UPDATE")
     watcher:RegisterEvent("UNIT_QUEST_LOG_CHANGED")
     pcall(watcher.RegisterEvent, watcher, "SUPER_TRACKING_CHANGED")
-    pcall(watcher.RegisterEvent, watcher, "QUEST_WATCH_UPDATE")
+    pcall(watcher.RegisterEvent, watcher, "QUEST_POI_UPDATE")
     local elapsed = 0
     watcher:SetScript("OnEvent", function(_, event, unit)
         if event == "UNIT_QUEST_LOG_CHANGED" and unit ~= "player" then
+            return
+        end
+        if event == "QUEST_POI_UPDATE" then
+            -- The game swaps the objective POI for the turn-in when the quest
+            -- becomes ready. Rebuild even if the done flag has not flipped yet.
+            if settingOn() and state.questId then
+                state.missingPin = false
+                markDirty()
+            end
             return
         end
         noteTrackedQuest()

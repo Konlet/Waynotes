@@ -497,6 +497,7 @@ Use these sentence shapes, in this order when combined: location, NPC, turn-ins,
 | Several quests | `Turn in [QUEST]A[/], [QUEST]B[/], and [QUEST]C[/].` (Oxford comma) |
 | Kill | `Kill [ENEMY]Mobs[/] at Location.` |
 | Loot from mobs | `Loot [LOOT]Item[/] from [ENEMY]Mobs[/].` |
+| Tribe loot farm | `Kill Skullsplitters in the Ruins of Zul'Mamwe.` plus a `note` that lists the types. Do not put 5+ `[ENEMY]` names in `text`. |
 | Click object | `Click the [PICK]Object[/].` |
 | Use item | `Use the [LOOT]Item[/] at Location.` |
 | Escort | `Talk to [FRIENDLY]NPC[/]. Accept [QUEST]Quest[/]. Escort her to Location.` |
@@ -534,6 +535,8 @@ Detail rules:
 - Every quest objective in an `objectives` step gets its own count line.
 - Every turn-in on an `accepted` step that also turns in quests gets a `Turn in` line.
 - Do not repeat the headline as a detail.
+- Loot-only boss kills: when the quest log tracks an item (`Broken Armor of Ana'thek`) and not a separate "Boss slain" row, details must be only the `[LOOT]…[/] (N)` line. Do not add `Kill [ENEMY]Boss[/]` beside it. On quests split across several `objectives` steps, that extra Kill name used to block auto-advance until every later objective finished.
+- Named kills that the log does track as slain: use `[ENEMY]Name[/] (1)` (or `Kill [ENEMY]Name[/]` when there is no loot sibling). Prefer the count form when the step owns one board of a multi-objective quest.
 - Never put `Talk to` or `Speak with` in `details`. Those belong only in `text`. Prefer one sentence that names the NPC first: `Talk to [FRIENDLY]Lar[/] in Sen'jin. Turn in [QUEST]X[/].` not `Return to Sen'jin. Talk to Lar. Turn in X.`
 - Do not add an `NPC: [FRIENDLY]Name[/]` line when that NPC is already named in `text`. The headline is enough. Only use an NPC detail when the giver or turn-in is not in the headline (rare).
 
@@ -573,6 +576,7 @@ note = "Verog only spawns after enough Razormane die. Camp his spawn point if it
 | `Press Next when done.`, `Click Next to continue.` | UI instructions. The engine strips them. | Delete it. |
 | `Accept quest 6548.`, `Guide ID: horde-barrens-16-20` | Raw ids. The engine strips them and leaves broken sentences. | Use the quest name in a `[QUEST]` tag. |
 | `Kill [ENEMY]Grellkin[/] for [LOOT]Fel Moss[/].` when details already list `[LOOT]Fel Moss[/] (8)` | Restates the objective that the details show. | `Kill [ENEMY]Grellkin[/] at the lake.` |
+| `Kill [ENEMY]A[/], [ENEMY]B[/], [ENEMY]C[/], ... and [ENEMY]J[/].` with loot details | Crowds the tracker headline with every subtype. | Short tribe + place in `text`; put the type list in `note`; keep `[LOOT]…[/] (N)` in `details`. |
 | `Kill [ENEMY]Mottled Boars[/] until [QUEST]Cutting Teeth[/] is finished.` | "Until the quest is finished" is obvious; the step already waits on objectives. | `Kill [ENEMY]Mottled Boars[/].` |
 | `Kill [ENEMY]Bloodfury Harpies[/] for [QUEST]Harpies Threaten[/].` | "For [quest]" restates the step link; the player can mouse over or click the step. | `Kill [ENEMY]Bloodfury Harpies[/].` |
 | `Talk to [FRIENDLY]Wiley[/] upstairs for [QUEST]The Defias Brotherhood[/].` | Same "for [quest]" filler on an accept. | `Talk to [FRIENDLY]Wiley[/] upstairs. Accept [QUEST]The Defias Brotherhood[/].` |

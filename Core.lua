@@ -102,6 +102,8 @@ ns.defaults = {
     showFlightTimer = true,
     showFlightRecommend = true,
     flightRecommendMinYards = 500,
+    showTransportRecommend = true,
+    transportRecommendMinYards = 500,
     showTrainReminders = true,
     showCorpseTracker = true,
     showNearbyBooks = true,
@@ -873,6 +875,7 @@ local boolKeys = {
     showStepList = true,
     showFlightTimer = true,
     showFlightRecommend = true,
+    showTransportRecommend = true,
     showTrainReminders = true,
     showCorpseTracker = true,
     showNearbyBooks = true,
@@ -1000,7 +1003,7 @@ local function sanitizeOptionValue(key, value, default)
         end
         return value
     end
-    if key == "flightRecommendMinYards" then
+    if key == "flightRecommendMinYards" or key == "transportRecommendMinYards" then
         if type(value) ~= "number" then
             return default
         end
@@ -1306,6 +1309,7 @@ ns.visualKeys = {
     "nearYardsSingle",
     "nearYardsTravel",
     "flightRecommendMinYards",
+    "transportRecommendMinYards",
     "nearbyBookClearYards",
     "standaloneGuide",
     "hardcoreGuide",

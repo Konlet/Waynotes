@@ -223,6 +223,14 @@ local function classicContinent(instance)
     return instance == 0 or instance == 1
 end
 
+-- Eastern Kingdoms (0) vs Kalimdor (1). Flights never cross; boats/zeppelins do.
+local function classicContinentsDiffer(a, b)
+    return isNumber(a) and isNumber(b)
+        and classicContinent(a)
+        and classicContinent(b)
+        and a ~= b
+end
+
 local function playerPoint()
     local now = (GetTime and GetTime()) or 0
     -- Fly-rec / travel pulse every 0.25–0.5s; reuse a fresh sample briefly so
@@ -974,11 +982,20 @@ end
 
 local activeFlightRec
 local activeHearthRec
+local activeTransportRec
 
 local function flightRecMinYards()
     local minYards = (ns.db and ns.db.flightRecommendMinYards) or 500
     if type(minYards) ~= "number" then
         return 500
+    end
+    return minYards
+end
+
+local function transportRecMinYards()
+    local minYards = (ns.db and ns.db.transportRecommendMinYards) or flightRecMinYards()
+    if type(minYards) ~= "number" then
+        return flightRecMinYards()
     end
     return minYards
 end
@@ -999,11 +1016,20 @@ function ns.TravelActiveHearthRecommendation()
     return activeHearthRec
 end
 
+function ns.TravelActiveTransportRecommendation()
+    return activeTransportRec
+end
+
 local function rememberFlightRec(route)
     if type(route) ~= "table" or route.mode ~= "fly" then
         return
     end
     if not route.departId or not route.arriveId or route.departId == route.arriveId then
+        return
+    end
+    local dest = route.dest
+    local px, py, pinstance = playerPoint()
+    if classicContinentsDiffer(pinstance, dest and dest.instance) then
         return
     end
     local minYards = flightRecMinYards()
@@ -1017,6 +1043,46 @@ local function rememberFlightRec(route)
     end
     if not activeFlightRec or route.savingsYards > (activeFlightRec.savingsYards or 0) then
         activeFlightRec = route
+    end
+end
+
+local function rememberTransportRec(route)
+    if type(route) ~= "table" or route.mode ~= "transport" then
+        return
+    end
+    if not route.departId or not route.arriveId or route.departId == route.arriveId then
+        return
+    end
+    if not (ns.db and ns.db.showTransportRecommend ~= false) then
+        return
+    end
+    local minYards = transportRecMinYards()
+    local savings = route.savingsYards
+    -- Cross-continent hops have no land walk; always tip when usable.
+    if savings == math.huge then
+        if not activeTransportRec or activeTransportRec.savingsYards ~= math.huge then
+            activeTransportRec = route
+        elseif isNumber(route.seconds)
+            and isNumber(activeTransportRec.seconds)
+            and route.seconds + 0.01 < activeTransportRec.seconds
+        then
+            activeTransportRec = route
+        end
+        return
+    end
+    if not isNumber(savings) or savings < minYards then
+        return
+    end
+    if isNumber(route.yards) and route.yards < minYards and savings ~= math.huge then
+        return
+    end
+    if not activeTransportRec
+        or (
+            activeTransportRec.savingsYards ~= math.huge
+            and savings > (activeTransportRec.savingsYards or 0)
+        )
+    then
+        activeTransportRec = route
     end
 end
 
@@ -1806,8 +1872,8 @@ local function flightPathSeconds(fromId, toId, unlocked, faction)
 end
 
 local function nearestUnlockedFlight(wx, wy, instance, unlocked, faction, sameContinentOnly)
-    -- Forever HBD continent ids rarely equal flight JSON 0/1, so never hard-filter
-    -- on instance equality. Score every unlocked pad and keep the closest.
+    -- Prefer pads on the same classic continent. Soft-fallback to any pad only
+    -- for Forever custom instances where JSON hubs never share the player id.
     local bestId, bestDist
     local bestSameId, bestSameDist
     for nodeId, node in pairs(nodesById) do
@@ -1831,6 +1897,9 @@ local function nearestUnlockedFlight(wx, wy, instance, unlocked, faction, sameCo
     end
     if bestSameId then
         return bestSameId, bestSameDist
+    end
+    if sameContinentOnly and classicContinent(instance) then
+        return nil
     end
     return bestId, bestDist
 end
@@ -1954,6 +2023,15 @@ local function routeFly(dest, fromWx, fromWy, fromInstance, unlocked, faction)
     if not isNumber(arriveWx) or not isNumber(arriveWy) then
         return nil
     end
+    -- Flights cannot cross Eastern Kingdoms <-> Kalimdor. Scoring "savings"
+    -- against a remapped worldDistance invents fake walk yards; boat/zeppelin
+    -- tips handle that hop instead.
+    local destInstance = dest.instance or arriveInstance
+    if classicContinentsDiffer(fromInstance, destInstance)
+        or classicContinentsDiffer(fromInstance, arriveInstance)
+    then
+        return nil
+    end
 
     -- Nearby flight master: record it even if the taxi UI never wrote it to
     -- WaynotesCharDB (common when catch-up skipped the "get FP" step).
@@ -2019,14 +2097,18 @@ local function routeFly(dest, fromWx, fromWy, fromInstance, unlocked, faction)
     local toPad = walkSeconds(departDist or 0) or 0
     local fromPad = walkSeconds(arriveDist or 0) or 0
     local total = toPad + FLY_BOARD_SECONDS + flightSeconds + fromPad
-    local walkYards = worldDistance(fromInstance or arriveInstance or dest.instance, fromWx, fromWy, walkWx, walkWy)
-    if not isNumber(walkYards) and isNumber(dest.map) and isNumber(dest.x) and isNumber(dest.y) and ns.PinZoneDistance then
-        walkYards = ns.PinZoneDistance(dest.map, dest.x, dest.y, dest.zone)
-    end
-    if not isNumber(walkYards) and departId ~= arriveId then
-        -- Pads differ but world measure failed (Forever instance mismatch). Use
-        -- pad separation as a lower bound on the ground route.
-        walkYards = nodeDistance(fromWx, fromWy, fromInstance, arrive) or ((departDist or 0) + (arriveDist or 0) + flightRecMinYards())
+    local walkYards
+    if not classicContinentsDiffer(fromInstance, destInstance) then
+        walkYards = worldDistance(fromInstance or arriveInstance or dest.instance, fromWx, fromWy, walkWx, walkWy)
+        if not isNumber(walkYards) and isNumber(dest.map) and isNumber(dest.x) and isNumber(dest.y) and ns.PinZoneDistance then
+            walkYards = ns.PinZoneDistance(dest.map, dest.x, dest.y, dest.zone)
+        end
+        if not isNumber(walkYards) and departId ~= arriveId then
+            -- Pads differ but world measure failed (Forever instance mismatch). Use
+            -- pad separation as a lower bound on the ground route.
+            walkYards = nodeDistance(fromWx, fromWy, fromInstance, arrive)
+                or ((departDist or 0) + (arriveDist or 0) + flightRecMinYards())
+        end
     end
     local groundYards = (departDist or 0) + (arriveDist or 0)
     local savingsYards
@@ -2248,9 +2330,24 @@ local function routeTransport(dest, fromWx, fromWy, fromInstance, unlocked, fact
                     if egress.yards and egress.yards > NEAR_YARDS then
                         details[#details + 1] = "Run to " .. (dest.name or "destination")
                     end
+                    local groundYards = (approach.yards or 0) + (egress.yards or 0)
+                    local walkYards
+                    local savingsYards
+                    if classicContinentsDiffer(fromInstance, dest.instance) then
+                        -- No land walk exists; tip as a required crossing.
+                        savingsYards = math.huge
+                    else
+                        walkYards = worldDistance(fromInstance or dest.instance, fromWx, fromWy, dest.wx, dest.wy)
+                        if isNumber(walkYards) then
+                            savingsYards = walkYards - groundYards
+                        end
+                    end
                     local route = {
                         mode = "transport",
                         seconds = total,
+                        yards = walkYards,
+                        groundYards = groundYards,
+                        savingsYards = savingsYards,
                         summary = "Take the " .. verb .. " " .. fromLabel .. " -> " .. toLabel,
                         details = details,
                         -- Keep the arrow on this continent at the boarding dock.
@@ -2261,6 +2358,8 @@ local function routeTransport(dest, fromWx, fromWy, fromInstance, unlocked, fact
                         },
                         departId = dep.id,
                         arriveId = arr.id,
+                        depart = depart,
+                        arrive = arrive,
                         path = path,
                         transportType = kind,
                         routeName = (sampleEdge and sampleEdge.routeName) or depart.routeName,
@@ -2385,18 +2484,23 @@ local function travelBestPathInner(dest, opts)
         end
     end
 
+    local boatCandidate
     if prefer ~= "hearth" then
         local fly = routeFly(dest, px, py, pinstance, unlocked, faction)
         if fly then
             flyCandidate = fly
             candidates[#candidates + 1] = fly
         end
-        -- Boat/zeppelin only when continents disagree or walking is impossible.
+        -- Boat/zeppelin when continents disagree, walking is impossible, or the
+        -- ground walk is long enough that a ferry/zeppelin might save time.
+        local minBoatYards = transportRecMinYards()
         local needBoat = not walk
-            or (isNumber(dest.instance) and isNumber(pinstance) and dest.instance ~= pinstance)
+            or classicContinentsDiffer(pinstance, dest.instance)
+            or (walk and isNumber(walk.yards) and walk.yards >= minBoatYards)
         if needBoat then
             local boat = routeTransport(dest, px, py, pinstance, unlocked, faction)
             if boat then
+                boatCandidate = boat
                 candidates[#candidates + 1] = boat
             end
         end
@@ -2422,6 +2526,23 @@ local function travelBestPathInner(dest, opts)
             -- Objective already close: walking wins; do not promote a fly detour.
             and (not isNumber(route.yards) or route.yards >= minFlyYards)
     end
+    local recommendBoat = not ns.db or ns.db.showTransportRecommend ~= false
+    local minBoatYards = transportRecMinYards()
+    local function boatSavesYards(route)
+        return recommendBoat
+            and route
+            and route.mode == "transport"
+            and route.departId
+            and route.arriveId
+            and route.departId ~= route.arriveId
+            and (
+                route.savingsYards == math.huge
+                or (
+                    isNumber(route.savingsYards)
+                    and route.savingsYards >= minBoatYards
+                )
+            )
+    end
 
     best = candidates[1]
     for index = 2, #candidates do
@@ -2430,21 +2551,22 @@ local function travelBestPathInner(dest, opts)
             -- Prefer alternate modes only when they beat walking by a useful margin.
             if best.mode == "walk" and route.mode ~= "walk" then
                 local timeOk = (best.seconds - route.seconds) >= MIN_IMPROVE_SECONDS
-                if timeOk or flySavesYards(route) then
+                if timeOk or flySavesYards(route) or boatSavesYards(route) then
                     best = route
                 end
             else
                 best = route
             end
-        elseif best.mode == "walk" and flySavesYards(route) then
-            -- Even when flying is not faster by the time margin, recommend it when
-            -- ground travel savings clear the configured yard threshold.
+        elseif best.mode == "walk" and (flySavesYards(route) or boatSavesYards(route)) then
+            -- Even when flying/boat is not faster by the time margin, recommend
+            -- when ground (or cross-continent) savings clear the yard threshold.
             best = route
         end
     end
-    -- Stash fly candidate for the bottom chrome so pulse does not re-run routeFly.
+    -- Stash candidates for the bottom chrome so pulse does not re-run searches.
     if best then
         best._flyCandidate = flyCandidate
+        best._transportCandidate = boatCandidate
     end
     -- Cache nil misses as false so repeated sticky polls skip the full search.
     routeCache[cacheKey] = best or false
@@ -2503,6 +2625,9 @@ local function travelFlightRecommendationInner(dest, minYards)
     end
     local unlocked = unlockedFlightPaths()
     local faction = playerFaction()
+    if classicContinentsDiffer(pinstance, dest.instance) then
+        return nil
+    end
     local fly = routeFly(dest, px, py, pinstance, unlocked, faction)
     if not fly
         or not fly.departId
@@ -3021,6 +3146,7 @@ function ns.TravelPulsePrimaryRoute()
     if type(dest) ~= "table" then
         activeFlightRec = nil
         activeHearthRec = nil
+        activeTransportRec = nil
         if ns.OnTravelRouteReady then
             ns.OnTravelRouteReady(nil, nil, nil, nil)
         end
@@ -3032,6 +3158,7 @@ function ns.TravelPulsePrimaryRoute()
     local route = ns.TravelBestPath(dest)
     activeFlightRec = nil
     activeHearthRec = nil
+    activeTransportRec = nil
     if route and route.mode == "fly" then
         rememberFlightRec(route)
     elseif route and route._flyCandidate then
@@ -3044,6 +3171,11 @@ function ns.TravelPulsePrimaryRoute()
         if travelStep then
             rememberFlightRec(ns.TravelFlightRecommendation(dest))
         end
+    end
+    if route and route.mode == "transport" then
+        rememberTransportRec(route)
+    elseif route and route._transportCandidate then
+        rememberTransportRec(route._transportCandidate)
     end
     -- Hearth tip for bottom chrome only when it saves over walking.
     if not dest.pickup then

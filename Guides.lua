@@ -885,6 +885,13 @@ local function logObjectiveStates(id)
                         end
                     end
                     local finished = info.finished and true or false
+                    if not finished and type(info.text) == "string" then
+                        local a, b = info.text:match("(%d+)%s*/%s*(%d+)")
+                        a, b = tonumber(a), tonumber(b)
+                        if a and b and b > 0 and a >= b then
+                            finished = true
+                        end
+                    end
                     if not finished and type(info.numRequired) == "number" and info.numRequired > 0 then
                         finished = (info.numFulfilled or 0) >= info.numRequired
                     end
@@ -1072,6 +1079,22 @@ do
         if type(step.details) ~= "table" then
             return names
         end
+        -- "Kill [ENEMY]Boss[/]" that restates the headline is display-only when a
+        -- LOOT (N) sibling already owns completion. Counting it blocked subset
+        -- progress on loot-only kills (Ana'thek armor on a split quest 586).
+        local headlinePlain = objectivePlain(type(step.text) == "string" and step.text or "")
+        local hasLootCount = false
+        for _, line in ipairs(step.details) do
+            if type(line) == "string" and (
+                line:find("[LOOT]", 1, true) or line:find("RB_LOOT_", 1, true)
+            ) then
+                local lootPlain = objectivePlain(line)
+                if lootPlain:match("%(%d+%)%s*$") then
+                    hasLootCount = true
+                    break
+                end
+            end
+        end
         for _, line in ipairs(step.details) do
             if type(line) == "string" then
                 local plain = objectivePlain(line)
@@ -1080,9 +1103,15 @@ do
                 if not name then
                     -- Named kills / rescues without a count still track against the
                     -- quest log ("Kill Farmer Getz" ? "Farmer Getz slain: 0/1").
-                    name = plain:match("^[Kk]ill%s+(.+)$")
+                    local killName = plain:match("^[Kk]ill%s+(.+)$")
                         or plain:match("^[Ss]lay%s+(.+)$")
-                        or plain:match("^[Rr]escue%s+(.+)$")
+                    if killName and hasLootCount and headlinePlain ~= "" then
+                        local needle = strtrim(killName):lower()
+                        if needle ~= "" and headlinePlain:lower():find(needle, 1, true) then
+                            killName = nil
+                        end
+                    end
+                    name = killName or plain:match("^[Rr]escue%s+(.+)$")
                 end
                 if not name and plain ~= "" then
                     local first = plain:lower():match("^(%a+)")
@@ -1418,9 +1447,10 @@ local function authoredObjectivesDone(step, questId)
     if matched == 0 then
         return bags
     end
-    if #(step.quests or {}) <= 1 and matched < #names then
-        return bags
-    end
+    -- Names that match no log line are instructional (headline restatements,
+    -- flavor). Only boards that matched gate the step. Requiring every authored
+    -- name used to fall through to the whole quest when a Kill detail named an
+    -- NPC the log never tracks (loot-only kills on split multi-objective quests).
     return true
 end
 
@@ -1777,7 +1807,24 @@ local function questObjectiveFinished(id, objectiveIndex)
         local ok, list = pcall(C_QuestLog.GetQuestObjectives, id)
         if ok and type(list) == "table" and #list > 0 then
             local info = list[objectiveIndex]
-            return type(info) == "table" and info.finished and true or false
+            if type(info) ~= "table" then
+                return false
+            end
+            if info.finished then
+                return true
+            end
+            if type(info.text) == "string" then
+                local a, b = info.text:match("(%d+)%s*/%s*(%d+)")
+                a, b = tonumber(a), tonumber(b)
+                if a and b and b > 0 then
+                    return a >= b
+                end
+            end
+            local need = tonumber(info.numRequired) or 0
+            if need > 0 then
+                return (tonumber(info.numFulfilled) or 0) >= need
+            end
+            return false
         end
     end
     if not GetNumQuestLogEntries or not GetQuestLogTitle or not GetNumQuestLeaderBoards or not GetQuestLogLeaderBoard then
@@ -1838,54 +1885,118 @@ local function questObjectivesDone(id)
         end
         return true
     end
-    if C_QuestLog and C_QuestLog.IsComplete then
-        local ok, done = pcall(C_QuestLog.IsComplete, id)
-        if ok and done then
-            return true
+    -- A row is done when live n/m is filled, counts are filled, or finished is
+    -- set. Forever can leave any one of those stale. A live n/m that is still
+    -- short wins over IsComplete / ReadyForTurnIn, which can read true early.
+    local function rowState(text, finished, filled, need)
+        filled = tonumber(filled) or 0
+        need = tonumber(need) or 0
+        local textShort = false
+        local textDone = false
+        if type(text) == "string" then
+            local a, b = text:match("(%d+)%s*/%s*(%d+)")
+            a, b = tonumber(a), tonumber(b)
+            if a and b and b > 0 then
+                textDone = a >= b
+                textShort = a < b
+            end
         end
+        local done = (finished and true or false) or textDone or (need > 0 and filled >= need)
+        return done, textShort and not done
     end
+    local function logReady()
+        if C_QuestLog and C_QuestLog.ReadyForTurnIn then
+            local ok, ready = pcall(C_QuestLog.ReadyForTurnIn, id)
+            if ok and ready then
+                return true
+            end
+        end
+        if C_QuestLog and C_QuestLog.IsComplete then
+            local ok, done = pcall(C_QuestLog.IsComplete, id)
+            if ok and done then
+                return true
+            end
+        end
+        if QuestPOIGetIconInfo then
+            local ok, completed = pcall(QuestPOIGetIconInfo, id)
+            if ok and completed then
+                return true
+            end
+        end
+        return false
+    end
+    local sawBoards = false
+    local sawOpen = false
+    local sawShort = false
     if C_QuestLog and C_QuestLog.GetQuestObjectives then
         local ok, list = pcall(C_QuestLog.GetQuestObjectives, id)
         if ok and type(list) == "table" and #list > 0 then
             for _, info in ipairs(list) do
-                if type(info) ~= "table" or not info.finished then
-                    return false
+                sawBoards = true
+                if type(info) ~= "table" then
+                    sawOpen = true
+                else
+                    local done, short = rowState(info.text, info.finished, info.numFulfilled, info.numRequired)
+                    if not done then
+                        sawOpen = true
+                    end
+                    if short then
+                        sawShort = true
+                    end
                 end
             end
-            return true
-        end
-    end
-    if not GetNumQuestLogEntries or not GetQuestLogTitle or not GetNumQuestLeaderBoards or not GetQuestLogLeaderBoard then
-        return false
-    end
-    local count = GetNumQuestLogEntries()
-    for index = 1, count do
-        local _, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(index)
-        local qid = questID
-        if C_QuestLog and C_QuestLog.GetQuestIDForLogIndex then
-            local ok, value = pcall(C_QuestLog.GetQuestIDForLogIndex, index)
-            if ok and type(value) == "number" then
-                qid = value
-            end
-        end
-        if not isHeader and qid == id then
-            if isComplete == 1 or isComplete == -1 or isComplete == true then
+            if sawBoards and not sawOpen then
                 return true
             end
-            local boards = GetNumQuestLeaderBoards(index) or 0
-            if boards < 1 then
+            if sawShort then
                 return false
             end
-            for board = 1, boards do
-                local _, _, finished = GetQuestLogLeaderBoard(board, index)
-                if not finished then
-                    return false
-                end
+            if sawOpen then
+                return logReady()
             end
-            return true
         end
     end
-    return false
+    if GetNumQuestLogEntries and GetQuestLogTitle and GetNumQuestLeaderBoards and GetQuestLogLeaderBoard then
+        local count = GetNumQuestLogEntries()
+        for index = 1, count do
+            local _, _, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(index)
+            local qid = questID
+            if C_QuestLog and C_QuestLog.GetQuestIDForLogIndex then
+                local ok, value = pcall(C_QuestLog.GetQuestIDForLogIndex, index)
+                if ok and type(value) == "number" then
+                    qid = value
+                end
+            end
+            if not isHeader and qid == id then
+                local boards = GetNumQuestLeaderBoards(index) or 0
+                sawBoards = false
+                sawOpen = false
+                sawShort = false
+                for board = 1, boards do
+                    local text, _, finished = GetQuestLogLeaderBoard(board, index)
+                    sawBoards = true
+                    local done, short = rowState(text, finished, 0, 0)
+                    if not done then
+                        sawOpen = true
+                    end
+                    if short then
+                        sawShort = true
+                    end
+                end
+                if sawBoards and not sawOpen then
+                    return true
+                end
+                if sawShort then
+                    return false
+                end
+                if isComplete == 1 or isComplete == true then
+                    return true
+                end
+                break
+            end
+        end
+    end
+    return logReady()
 end
 
 local function questSatisfied(id, when, objectiveIndex, step, strict)
@@ -4547,7 +4658,11 @@ local function pinForStep(step)
     if step.when == "complete" then
         return facts.turnInPin or facts.pin
     end
-    return facts.pin
+    if step.when == "accepted" then
+        return facts.pin or facts.objectivePin
+    end
+    -- In-progress work aims at kill/object/loot spawns, not the giver (often turn-in).
+    return facts.objectivePin or facts.pin
 end
 
 local function worldPoint(pin)
@@ -7083,74 +7198,65 @@ function ns.BuildGuideObjectiveItem(step)
     return buildItem(step, true)
 end
 
--- Best unfinished guide step for a quest id. Prefers turn-in when objectives
--- are done, otherwise an objectives step. Current guide first, then others.
+-- Best unfinished guide step for a quest id. Matches only turn-in steps when
+-- objectives are done, and only objectives steps while open. Never falls back
+-- to accept steps (multi-quest accepts stay unfinished and point at the giver).
 function ns.FindGuideStepForQuest(questId)
     questId = tonumber(questId)
     if not questId or questId <= 0 then
         return nil
     end
     local preferTurnIn = questObjectivesDone(questId)
-    local function score(step)
-        local when = step.when
-        if preferTurnIn then
-            if when == "complete" then
-                return 4
-            end
-            if when == "objectives" or when == nil then
-                return 2
-            end
-            return 1
-        end
-        if when == "objectives" or when == nil then
-            return 4
-        end
-        if when == "complete" then
-            return 2
-        end
-        if when == "accept" then
-            return 1
-        end
-        return 3
+    local playerFaction = UnitFactionGroup and UnitFactionGroup("player")
+    if playerFaction ~= "Alliance" and playerFaction ~= "Horde" then
+        playerFaction = nil
     end
-    local function search(guide, currentIndex)
+    local bestStep
+    local bestScore
+    local bestDist
+    local function consider(guide, currentIndex)
         if not guide or type(guide.steps) ~= "table" then
-            return nil
+            return
         end
-        local bestStep
-        local bestScore
-        local bestDist
+        local opposite = guide.faction and playerFaction and guide.faction ~= playerFaction
+        if preferTurnIn and opposite then
+            return
+        end
+        local factionBonus = (guide.faction and playerFaction and guide.faction == playerFaction) and 1 or 0
         for index, step in ipairs(guide.steps) do
             if stepApplies(step) and stepHasQuest(step, questId) and not stepDone(step) and questApplies(questId) then
-                local s = score(step)
-                local dist = type(currentIndex) == "number" and math.abs(index - currentIndex) or index
-                if not bestStep or s > bestScore or (s == bestScore and dist < bestDist) then
-                    bestStep = step
-                    bestScore = s
-                    bestDist = dist
+                local when = step.when
+                local ok = false
+                if preferTurnIn then
+                    ok = when == "complete"
+                else
+                    ok = (when == "objectives" or when == nil)
+                        and not questSatisfied(questId, when, step.objective, step, true)
+                end
+                if ok then
+                    local s = 4 + factionBonus
+                    local dist = type(currentIndex) == "number" and math.abs(index - currentIndex) or (index + 10000)
+                    if not bestStep or s > bestScore or (s == bestScore and dist < bestDist) then
+                        bestStep = step
+                        bestScore = s
+                        bestDist = dist
+                    end
                 end
             end
         end
-        return bestStep
     end
     local guide = activeGuide()
     local current = guide and progress(guide.id).step
-    local step = search(guide, current)
-    if step then
-        return step
-    end
+    consider(guide, current)
     local list = ns.GuideList and ns.GuideList()
-    if type(list) ~= "table" then
-        return nil
-    end
-    for _, other in ipairs(list) do
-        if not guide or other.id ~= guide.id then
-            step = search(other, nil)
-            if step then
-                return step
+    if type(list) == "table" then
+        for _, other in ipairs(list) do
+            if not guide or other.id ~= guide.id then
+                consider(other, nil)
             end
         end
     end
+    return bestStep
 end
 
 clearOffStepOffer = function(silent)

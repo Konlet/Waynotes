@@ -1,0 +1,156 @@
+[
+    {
+      "id": "ratchet_bootybay",
+      "type": "ship",
+      "faction": "neutral",
+      "bidirectional": true,
+      "foreverExclusive": false,
+      "start": {
+        "name": "Ratchet",
+        "zone": "The Barrens",
+        "x": 63.8,
+        "y": 38.8
+      },
+      "end": {
+        "name": "Booty Bay",
+        "zone": "Stranglethorn Vale",
+        "x": 25.7,
+        "y": 73.1
+      }
+    },
+    {
+      "id": "menethil_theramore",
+      "type": "ship",
+      "faction": "alliance",
+      "bidirectional": true,
+      "foreverExclusive": false,
+      "start": {
+        "name": "Menethil Harbor",
+        "zone": "Wetlands",
+        "x": 4.7,
+        "y": 63.8
+      },
+      "end": {
+        "name": "Theramore Isle",
+        "zone": "Dustwallow Marsh",
+        "x": 71.7,
+        "y": 56.7
+      }
+    },
+    {
+      "id": "auberdine_ruttheran",
+      "type": "ship",
+      "faction": "alliance",
+      "bidirectional": true,
+      "foreverExclusive": false,
+      "start": {
+        "name": "Auberdine",
+        "zone": "Darkshore",
+        "x": 33.3,
+        "y": 39.8
+      },
+      "end": {
+        "name": "Rut'theran Village",
+        "zone": "Teldrassil",
+        "x": 54.8,
+        "y": 97.2
+      }
+    },
+    {
+      "id": "feralas_feathermoon",
+      "type": "ship",
+      "faction": "alliance",
+      "bidirectional": true,
+      "foreverExclusive": false,
+      "start": {
+        "name": "Forgotten Coast",
+        "zone": "Feralas",
+        "x": 43.1,
+        "y": 42.8
+      },
+      "end": {
+        "name": "Feathermoon Stronghold",
+        "zone": "Feralas",
+        "x": 31.0,
+        "y": 39.5
+      }
+    },
+    {
+      "id": "stormwind_auberdine",
+      "type": "ship",
+      "faction": "alliance",
+      "bidirectional": true,
+      "foreverExclusive": true,
+      "start": {
+        "name": "Stormwind Harbor",
+        "zone": "Stormwind City",
+        "x": 21.8,
+        "y": 56.9
+      },
+      "end": {
+        "name": "Auberdine",
+        "zone": "Darkshore",
+        "x": 30.5,
+        "y": 40.9
+      }
+    },
+    {
+      "id": "menethil_southshore",
+      "routeId": "menethil_southshore_auberdine",
+      "type": "ship",
+      "faction": "alliance",
+      "bidirectional": true,
+      "foreverExclusive": true,
+      "start": {
+        "name": "Menethil Harbor",
+        "zone": "Wetlands",
+        "x": 4.5,
+        "y": 56.7
+      },
+      "end": {
+        "name": "Southshore",
+        "zone": "Hillsbrad Foothills",
+        "x": 50.7,
+        "y": 70.4
+      }
+    },
+    {
+      "id": "southshore_auberdine",
+      "routeId": "menethil_southshore_auberdine",
+      "type": "ship",
+      "faction": "alliance",
+      "bidirectional": true,
+      "foreverExclusive": true,
+      "start": {
+        "name": "Southshore",
+        "zone": "Hillsbrad Foothills",
+        "x": 50.7,
+        "y": 70.4
+      },
+      "end": {
+        "name": "Auberdine",
+        "zone": "Darkshore",
+        "x": 32.3,
+        "y": 44.1
+      }
+    },
+    {
+      "id": "powderfuse_steamwheedle",
+      "type": "ship",
+      "faction": "horde",
+      "bidirectional": true,
+      "foreverExclusive": true,
+      "start": {
+        "name": "Powderfuse Port",
+        "zone": "Riverglades",
+        "x": 80.6,
+        "y": 54.6
+      },
+      "end": {
+        "name": "Steamwheedle Port",
+        "zone": "Tanaris",
+        "x": 68.6,
+        "y": 23.0
+      }
+    }
+  ]

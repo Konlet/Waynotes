@@ -97,7 +97,8 @@ ns.RegisterGuide({
             y = 11.82,
         },
         {
-            text = "Kill [ENEMY]Hatefury Tricksters[/], [ENEMY]Hatefury Shadowstalkers[/], [ENEMY]Hatefury Hellcallers[/], [ENEMY]Hatefury Betrayers[/], [ENEMY]Hatefury Felsworns[/], and [ENEMY]Hatefury Rogues[/].",
+            text = "Kill Hatefury satyrs in Sargeron.",
+            note = "Tricksters, Shadowstalkers, Hellcallers, Betrayers, Felsworns, and Rogues all count.",
             quest = 1458,
             when = "objectives",
             map = 1443,
@@ -382,7 +383,8 @@ ns.RegisterGuide({
             note = "Shared spawns with basilisks.",
         },
         {
-            text = "Kill [ENEMY]Kolkar Ambushers[/], [ENEMY]Kolkar Waylayers[/], [ENEMY]Kolkar Destroyers[/], [ENEMY]Kolkar Battle Lords[/], [ENEMY]Kolkar Windchasers[/], [ENEMY]Kolkar Maulers[/], [ENEMY]Kolkar Centaurs[/], and [ENEMY]Kolkar Scouts[/].",
+            text = "Kill Kolkar centaurs in the valley.",
+            note = "Ambushers, Waylayers, Destroyers, Battle Lords, Windchasers, Maulers, Centaurs, and Scouts all count.",
             quest = 1384,
             when = "objectives",
             map = 1443,
@@ -440,7 +442,7 @@ ns.RegisterGuide({
             note = "Shared spawns with other nagas. On the island and underwater.",
         },
         {
-            text = "Use the [LOOT]Draught of Water Breathing[/]. Kill [ENEMY]Slitherblade Nagas[/], [ENEMY]Slitherblade Sorceresses[/], [ENEMY]Slitherblade Warriors[/], [ENEMY]Slitherblade Tide Priestesses[/], [ENEMY]Slitherblade Myrmidons[/], [ENEMY]Slitherblade Oracles[/], [ENEMY]Slitherblade Razortails[/], [ENEMY]Slitherblade Sea Witches[/], and [ENEMY]Slitherblade Tidehunters[/].",
+            text = "Use the [LOOT]Draught of Water Breathing[/]. Kill Slitherblade naga on the islands and underwater.",
             quest = 6161,
             when = "objectives",
             map = 1443,
@@ -449,7 +451,7 @@ ns.RegisterGuide({
             details = {
                 "[LOOT]Rackmore's Golden Key[/] (1)",
             },
-            note = "Nagas. On islands and underwater.",
+            note = "Nagas, Sorceresses, Warriors, Tide Priestesses, Myrmidons, Oracles, Razortails, Sea Witches, and Tidehunters all count.",
         },
         {
             text = "Click the [PICK]Rackmore's Chest[/]. Turn in [QUEST]Claim Rackmore's Treasure![/].",
@@ -484,9 +486,9 @@ ns.RegisterGuide({
         },
         {
             classes = { "Druid" },
-            text = "Talk to [FRIENDLY]Loganaar[/]. Train your class abilities.",
-            quest = 1456,
-            when = "objectives",
+            text = "Train your level 36 abilities from [FRIENDLY]Loganaar[/].",
+            when = "train",
+            level = 36,
             map = 1450,
             x = 52.53,
             y = 40.57,

@@ -101,7 +101,7 @@ ns.RegisterGuide({
             note = "Inside buildings.",
         },
         {
-            text = "Kill [ENEMY]Syndicate Spies[/], [ENEMY]Syndicate Wizards[/], [ENEMY]Syndicate Sentries[/], [ENEMY]Syndicate Saboteurs[/], [ENEMY]Syndicate Enforcers[/], and [ENEMY]Syndicate Assassins[/].",
+            text = "Kill Syndicate in Strahnbrad and the foothills.",
             quest = 512,
             when = "objectives",
             map = 1416,
@@ -110,7 +110,7 @@ ns.RegisterGuide({
             details = {
                 "[LOOT]Alterac Signet Ring[/] (7)",
             },
-            note = "Careful, these spies are stealthed.",
+            note = "Spies, Wizards, Sentries, Saboteurs, Enforcers, and Assassins all count. Careful, these spies are stealthed.",
         },
         {
             text = "Kill [ENEMY]Crushridge Ogres[/] and [ENEMY]Crushridge Brutes[/].",

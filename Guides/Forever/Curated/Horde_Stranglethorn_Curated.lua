@@ -278,7 +278,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Kill [ENEMY]Bloodscalp Axe Throwers[/], [ENEMY]Bloodscalp Beastmasters[/], [ENEMY]Bloodscalp Berserkers[/], [ENEMY]Bloodscalp Headhunters[/], [ENEMY]Bloodscalp Hunters[/], [ENEMY]Bloodscalp Mystics[/], [ENEMY]Bloodscalp Scavengers[/], [ENEMY]Bloodscalp Scouts[/], [ENEMY]Bloodscalp Shamans[/], [ENEMY]Bloodscalp Warriors[/], and [ENEMY]Bloodscalp Witch Doctors[/].",
+            text = "Kill Bloodscalps in the ruins west of Grom'gol.",
             quests = { 581, 189, 596 },
             when = "objectives",
             map = 1434,
@@ -290,6 +290,7 @@ ns.RegisterGuide({
                 "[LOOT]Bloody Bone Necklace[/] (25)",
                 "[LOOT]Silk Cloth[/] (15)",
             },
+            note = "Axe Throwers, Beastmasters, Berserkers, Headhunters, Hunters, Mystics, Scavengers, Scouts, Shamans, Warriors, and Witch Doctors all count.",
         },
         {
             text = "Talk to [FRIENDLY]Hemet Nesingwary Jr.[/]. Turn in [QUEST]Raptor Mastery[/]. Accept [QUEST]Raptor Mastery[/].",
@@ -405,7 +406,7 @@ ns.RegisterGuide({
         },
         {
             classes = { "Warrior" },
-            text = "Kill [ENEMY]Bloodscalp Mystics[/], [ENEMY]Bloodscalp Hunters[/], [ENEMY]Bloodscalp Scouts[/], [ENEMY]Bloodscalp Beastmasters[/], [ENEMY]Bloodscalp Berserkers[/], [ENEMY]Bloodscalp Witch Doctors[/], and [ENEMY]Bloodscalp Headhunters[/].",
+            text = "Kill Bloodscalps in the northern ruins.",
             quest = 1712,
             when = "objectives",
             map = 1434,
@@ -414,6 +415,7 @@ ns.RegisterGuide({
             details = {
                 "[LOOT]Bloodscalp Tusk[/] (30)",
             },
+            note = "Mystics, Hunters, Scouts, Beastmasters, Berserkers, Witch Doctors, and Headhunters all count.",
         },
         {
             text = "Talk to [FRIENDLY]Nimboya[/]. Turn in [QUEST]Headhunting[/].",
@@ -797,7 +799,7 @@ ns.RegisterGuide({
             },
         },
         {
-            text = "Kill [ENEMY]Skullsplitter Warriors[/], [ENEMY]Skullsplitter Axe Throwers[/], [ENEMY]Skullsplitter Mystics[/], [ENEMY]Skullsplitter Scouts[/], [ENEMY]Skullsplitter Beastmasters[/], [ENEMY]Skullsplitter Witch Doctors[/], [ENEMY]Skullsplitter Hunters[/], [ENEMY]Skullsplitter Berserkers[/], [ENEMY]Skullsplitter Spiritchasers[/], and [ENEMY]Skullsplitter Headhunters[/].",
+            text = "Kill Skullsplitters in the Ruins of Zul'Mamwe.",
             quests = { 209, 598 },
             when = "objectives",
             map = 1434,
@@ -807,6 +809,7 @@ ns.RegisterGuide({
                 "[LOOT]Skullsplitter Tusk[/] (18)",
                 "[LOOT]Split Bone Necklace[/] (25)",
             },
+            note = "Warriors, Axe Throwers, Mystics, Scouts, Beastmasters, Witch Doctors, Hunters, Berserkers, Spiritchasers, and Headhunters all count.",
         },
         {
             text = "Grind to level 41.",
@@ -945,7 +948,6 @@ ns.RegisterGuide({
             x = 44.4,
             y = 44.4,
             details = {
-                "Kill [ENEMY]Ana'thek the Cruel[/]",
                 "[LOOT]Broken Armor of Ana'thek[/] (1)",
             },
             note = "Careful, dangerous area.",

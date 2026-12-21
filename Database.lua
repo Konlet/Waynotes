@@ -115,11 +115,7 @@ local function mapName(uiMap)
     end
 end
 
-local function firstSpawn(db, id)
-    if type(db) ~= "table" or type(db.spawns) ~= "function" or type(id) ~= "number" then
-        return nil
-    end
-    local spawns = call(db.spawns, id)
+local function firstSpawnIn(spawns)
     if type(spawns) ~= "table" then
         return nil
     end
@@ -146,14 +142,8 @@ local function firstSpawn(db, id)
     return bestArea, bestPoint[1], bestPoint[2]
 end
 
-local function pinFor(kind, id)
-    local db
-    if kind == "npc" then
-        db = NpcDB
-    elseif kind == "object" then
-        db = ObjectDB
-    end
-    local area, x, y = firstSpawn(db, id)
+local function pinFromSpawns(spawns)
+    local area, x, y = firstSpawnIn(spawns)
     if not area then
         return nil
     end
@@ -165,6 +155,19 @@ local function pinFor(kind, id)
         y = y,
         zone = areaName(area) or mapName(uiMap),
     }
+end
+
+local function pinFor(kind, id)
+    local db
+    if kind == "npc" then
+        db = NpcDB
+    elseif kind == "object" then
+        db = ObjectDB
+    end
+    if type(db) ~= "table" or type(db.spawns) ~= "function" or type(id) ~= "number" then
+        return nil
+    end
+    return pinFromSpawns(call(db.spawns, id))
 end
 
 local function party(list, db, kind)
@@ -261,6 +264,116 @@ local function firstObjectiveNpc(id)
     end
 end
 
+local function pinFromIdList(ids, kind)
+    if type(ids) ~= "table" then
+        return nil
+    end
+    for _, entId in ipairs(ids) do
+        if type(entId) == "number" and entId > 0 then
+            local pin = pinFor(kind, entId)
+            if pin then
+                return pin
+            end
+        end
+    end
+end
+
+local function itemPin(itemId, allowContainer)
+    if type(ItemDB) ~= "table" or type(itemId) ~= "number" or itemId <= 0 then
+        return nil
+    end
+    local pin = pinFromIdList(call(ItemDB.npcDrops, itemId), "npc")
+        or pinFromIdList(call(ItemDB.objectDrops, itemId), "object")
+    if pin or not allowContainer then
+        return pin
+    end
+    local containers = call(ItemDB.itemDrops, itemId)
+    if type(containers) == "table" then
+        for _, containerId in ipairs(containers) do
+            pin = itemPin(containerId, false)
+            if pin then
+                return pin
+            end
+        end
+    end
+end
+
+-- Objective spawn for in-progress work (kill, object, kill-credit, loot drops,
+-- triggers, extra objectives). Distinct from pin (quest giver), which is often
+-- the same NPC as the turn-in and aims the arrow at town.
+local function objectivePinFor(id)
+    local objectives = call(QuestDB.objectives, id)
+    if type(objectives) == "table" then
+        local function firstPin(list, kind)
+            if type(list) ~= "table" then
+                return nil
+            end
+            for _, entry in ipairs(list) do
+                if type(entry) == "table" then
+                    if type(entry[1]) == "table" then
+                        local pin = pinFromIdList(entry[1], kind)
+                        if pin then
+                            return pin
+                        end
+                    else
+                        local entId = objectiveId(entry)
+                        if entId then
+                            local pin = pinFor(kind, entId)
+                            if pin then
+                                return pin
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        local pin = firstPin(objectives[1], "npc")
+            or firstPin(objectives[2], "object")
+            or firstPin(objectives[5], "npc")
+        if pin then
+            return pin
+        end
+        if type(objectives[3]) == "table" then
+            for _, entry in ipairs(objectives[3]) do
+                local itemId = objectiveId(entry)
+                if itemId then
+                    pin = itemPin(itemId, true)
+                    if pin then
+                        return pin
+                    end
+                end
+            end
+        end
+    end
+    local sourceItems = call(QuestDB.requiredSourceItems, id)
+    if type(sourceItems) == "table" then
+        for _, itemId in ipairs(sourceItems) do
+            local pin = itemPin(itemId, true)
+            if pin then
+                return pin
+            end
+        end
+    end
+    local trigger = call(QuestDB.triggerEnd, id)
+    if type(trigger) == "table" then
+        local pin = pinFromSpawns(trigger[2])
+        if pin then
+            return pin
+        end
+    end
+    local extras = call(QuestDB.extraObjectives, id)
+    if type(extras) == "table" then
+        for _, extra in ipairs(extras) do
+            if type(extra) == "table" then
+                local pin = pinFromSpawns(extra[1])
+                if pin then
+                    return pin
+                end
+            end
+        end
+    end
+end
+
 local function readFacts(id)
     if not ns.QuestieReady() then
         return nil
@@ -271,9 +384,13 @@ local function readFacts(id)
     end
     local giver = pickWho(call(QuestDB.startedBy, id))
     local turnIn = pickWho(call(QuestDB.finishedBy, id))
+    local objectivePin = objectivePinFor(id)
     local pin
     if giver then
         pin = pinFor(giver.kind, giver.id)
+    end
+    if not pin then
+        pin = objectivePin
     end
     if not pin then
         local npcId = firstObjectiveNpc(id)
@@ -295,6 +412,7 @@ local function readFacts(id)
         giver = giver,
         turnIn = turnIn,
         pin = pin,
+        objectivePin = objectivePin,
         turnInPin = turnInPin,
         lines = objectiveLines(id),
     }

@@ -14,6 +14,7 @@ local UI = {
     WHITE = "Interface\\BUTTONS\\WHITE8X8",
     FLIGHT_STRIP = 26,
     FLY_REC_STRIP = 28,
+    TRANSPORT_REC_STRIP = 28,
     HEARTH_REC_STRIP = 28,
     NAV_STRIP = 28,
     TRAIN_NOTICE = 22,
@@ -65,6 +66,7 @@ State.hardcoreWas = false
 State.elapsed = 0
 State.flight = { chrome = 0 }
 State.flyRec = { chrome = 0 }
+State.transportRec = { chrome = 0 }
 State.hearthRec = { chrome = 0 }
 State.nav = { chrome = 0 }
 State.train = { chrome = 0 }
@@ -1429,6 +1431,7 @@ do
         local bottom = 10
             + (State.flight.chrome or 0)
             + (State.flyRec.chrome or 0)
+            + (State.transportRec.chrome or 0)
             + (State.hearthRec.chrome or 0)
             + (State.nav.chrome or 0)
             + (State.train.chrome or 0)
@@ -1438,6 +1441,9 @@ do
         placeScroller(bottom)
         if State.flyRec.layout then
             State.flyRec.layout()
+        end
+        if State.transportRec.layout then
+            State.transportRec.layout()
         end
         if State.hearthRec.layout then
             State.hearthRec.layout()
@@ -2076,6 +2082,278 @@ end
 
 do
     local strip = CreateFrame("Frame", nil, tracker)
+    strip:SetHeight(UI.TRANSPORT_REC_STRIP)
+    strip:SetPoint("BOTTOMLEFT", 1, 1)
+    strip:SetPoint("BOTTOMRIGHT", -1, 1)
+    strip:Hide()
+    strip:EnableMouse(true)
+
+    local transportRule = strip:CreateTexture(nil, "ARTWORK")
+    transportRule:SetPoint("TOPLEFT", 8, 0)
+    transportRule:SetPoint("TOPRIGHT", -8, 0)
+    transportRule:SetHeight(1)
+    useSolid(transportRule)
+    paintTexture(transportRule, 1, 0.82, 0, 0.45)
+
+    local title = strip:CreateFontString(nil, "OVERLAY")
+    title:SetPoint("TOPLEFT", 8, -3)
+    title:SetPoint("RIGHT", strip, "RIGHT", -28, 0)
+    title:SetHeight(12)
+    title:SetJustifyH("LEFT")
+    title:SetJustifyV("MIDDLE")
+    if title.SetWordWrap then
+        title:SetWordWrap(false)
+    end
+    RG.applyFont(title, 11, "")
+    title:SetTextColor(0.9, 0.9, 0.86)
+
+    local detail = strip:CreateFontString(nil, "OVERLAY")
+    detail:SetPoint("TOPLEFT", 8, -14)
+    detail:SetPoint("RIGHT", strip, "RIGHT", -28, 0)
+    detail:SetHeight(11)
+    detail:SetJustifyH("LEFT")
+    detail:SetJustifyV("MIDDLE")
+    if detail.SetWordWrap then
+        detail:SetWordWrap(false)
+    end
+    RG.applyFont(detail, 10, "")
+    detail:SetTextColor(0.82, 0.82, 0.82)
+
+    local close = CreateFrame("Button", nil, strip)
+    close:SetSize(16, 16)
+    close:SetPoint("TOPRIGHT", -8, -5)
+    close:SetFrameLevel(strip:GetFrameLevel() + 5)
+    close:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    close.text = close:CreateFontString(nil, "OVERLAY")
+    close.text:SetPoint("CENTER", 0, 0)
+    RG.applyFont(close.text, 12, "OUTLINE")
+    close.text:SetText("x")
+
+    State.transportRec.strip = strip
+    State.transportRec.rule = transportRule
+    State.transportRec.title = title
+    State.transportRec.detail = detail
+    State.transportRec.close = close
+    State.transportRec.route = nil
+    State.transportRec.dismissed = nil
+
+    State.transportRec.layout = function()
+        local lift = (State.flight.chrome or 0) + (State.flyRec.chrome or 0)
+        strip:ClearAllPoints()
+        strip:SetPoint("BOTTOMLEFT", 1, 1 + lift)
+        strip:SetPoint("BOTTOMRIGHT", -1, 1 + lift)
+    end
+
+    local function setTransportRecChrome(want)
+        want = want or 0
+        if State.transportRec.chrome == want then
+            return
+        end
+        State.transportRec.chrome = want
+        if placeBottomChrome then
+            placeBottomChrome()
+        end
+        State.remeasure = true
+        State.lastSignature = nil
+        if tracker:IsShown() then
+            ns.MarkTrackerDirty(false)
+        end
+    end
+
+    local function showTransportRec(on)
+        if on then
+            strip:Show()
+            setTransportRecChrome(UI.TRANSPORT_REC_STRIP)
+        else
+            strip:Hide()
+            setTransportRecChrome(0)
+        end
+    end
+
+    local painted = false
+    local lastTitle, lastDetail
+
+    local function paintTransportRec(force)
+        if not ns.db then
+            return
+        end
+        if painted and not force then
+            return
+        end
+        painted = true
+        local edgeR, edgeG, edgeB = ns.Color("accent")
+        local textR, textG, textB = ns.Color("secondary")
+        local detailR, detailG, detailB = ns.Color("detail")
+        paintTexture(transportRule, edgeR, edgeG, edgeB, 0.45)
+        RG.applyFont(title, 11, "")
+        RG.applyFont(detail, 10, "")
+        RG.applyFont(close.text, 12, "OUTLINE")
+        title:SetTextColor(textR, textG, textB)
+        detail:SetTextColor(detailR, detailG, detailB)
+        close.text:SetTextColor(edgeR, edgeG, edgeB)
+    end
+
+    State.transportRec.paint = function()
+        painted = false
+        paintTransportRec(true)
+    end
+
+    local function routeKey(route)
+        if type(route) ~= "table" then
+            return nil
+        end
+        return "transport:" .. tostring(route.departId or "") .. ":" .. tostring(route.arriveId or "")
+    end
+
+    local function goToDepart(route)
+        local depart = route and route.depart
+        if type(depart) ~= "table" or not ns.NavSetTarget then
+            return
+        end
+        ns.NavSetTarget({
+            kind = "transport",
+            name = depart.name,
+            zone = depart.zone or depart.name,
+            map = depart.map,
+            wx = depart.wx,
+            wy = depart.wy,
+            instance = depart.instance,
+            dockId = depart.dockId or route.departId,
+            forever = true,
+        })
+    end
+
+    local function dismissTransportRec()
+        local key = routeKey(State.transportRec.route)
+        if not key and State.transportRec.chrome and State.transportRec.chrome > 0 then
+            key = routeKey(ns.TravelActiveTransportRecommendation and ns.TravelActiveTransportRecommendation())
+        end
+        if key then
+            State.transportRec.dismissed = key
+        end
+        State.transportRec.route = nil
+        lastTitle, lastDetail = nil, nil
+        if State.transportRec.update then
+            State.transportRec.update()
+        end
+    end
+    State.transportRec.dismiss = dismissTransportRec
+
+    close:SetScript("OnClick", function()
+        dismissTransportRec()
+    end)
+    close:SetScript("OnMouseUp", function(_, button)
+        if button == "RightButton" then
+            dismissTransportRec()
+        end
+    end)
+    close:SetScript("OnEnter", function(self)
+        local r, g, b = ns.Color("accent")
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Dismiss recommendation", r, g, b)
+        ns.FinishTooltip()
+    end)
+    close:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    strip:SetScript("OnMouseUp", function(_, button)
+        if button == "RightButton" then
+            dismissTransportRec()
+            return
+        end
+        if button ~= "LeftButton" then
+            return
+        end
+        local route = State.transportRec.route
+        goToDepart(route)
+        dismissTransportRec()
+    end)
+    strip:SetScript("OnEnter", function(self)
+        if close:IsMouseOver() then
+            return
+        end
+        local r, g, b = ns.Color("accent")
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Boat or zeppelin", r, g, b)
+        GameTooltip:AddLine("Left-click to navigate to the boarding dock.", 1, 1, 1, true)
+        GameTooltip:AddLine("Right-click to dismiss.", 0.75, 0.75, 0.75, true)
+        ns.FinishTooltip()
+    end)
+    strip:SetScript("OnLeave", function()
+        if close:IsMouseOver() then
+            return
+        end
+        GameTooltip:Hide()
+    end)
+
+    -- Hang on State (not a chunk local): Replace.lua is at the 200-local cap.
+    State.transportRec.update = function()
+        if State.guideCollapsed then
+            if strip:IsShown() or (State.transportRec.chrome or 0) > 0 then
+                showTransportRec(false)
+            end
+            return
+        end
+        local enabled = ns.db and ns.db.showTransportRecommend ~= false
+        local onTaxi = UnitOnTaxi and UnitOnTaxi("player")
+        local flying = (State.flight.chrome or 0) > 0 or onTaxi
+        local route
+        if enabled and not flying and tracker:IsShown() then
+            route = ns.TravelActiveTransportRecommendation and ns.TravelActiveTransportRecommendation()
+        end
+        local key = routeKey(route)
+        if key and State.transportRec.dismissed and State.transportRec.dismissed == key then
+            route = nil
+        elseif key and State.transportRec.dismissed and State.transportRec.dismissed ~= key then
+            State.transportRec.dismissed = nil
+        end
+
+        if not route then
+            if State.transportRec.chrome > 0 then
+                showTransportRec(false)
+            end
+            State.transportRec.route = nil
+            lastTitle, lastDetail = nil, nil
+            return
+        end
+
+        State.transportRec.route = route
+        if State.transportRec.chrome == 0 then
+            showTransportRec(true)
+            paintTransportRec(true)
+        elseif not strip:IsShown() then
+            strip:Show()
+        end
+
+        local titleText = route.summary or "Take a boat or zeppelin"
+        if titleText ~= lastTitle then
+            lastTitle = titleText
+            title:SetText(titleText)
+        end
+        local savings = route.savingsYards
+        local detailText
+        if savings == math.huge then
+            detailText = "Crosses continents - click to go"
+        elseif type(savings) == "number" then
+            local yards = math.floor(savings + 0.5)
+            if ns.NavFormatYards then
+                detailText = "Saves " .. ns.NavFormatYards(yards) .. " on foot - click to go"
+            else
+                detailText = "Saves " .. yards .. " yd on foot - click to go"
+            end
+        else
+            detailText = "Click to navigate to the dock"
+        end
+        if detailText ~= lastDetail then
+            lastDetail = detailText
+            detail:SetText(detailText)
+        end
+    end
+end
+
+do
+    local strip = CreateFrame("Frame", nil, tracker)
     strip:SetHeight(UI.HEARTH_REC_STRIP)
     strip:SetPoint("BOTTOMLEFT", 1, 1)
     strip:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -2132,7 +2410,9 @@ do
     State.hearthRec.dismissed = nil
 
     State.hearthRec.layout = function()
-        local lift = (State.flight.chrome or 0) + (State.flyRec.chrome or 0)
+        local lift = (State.flight.chrome or 0)
+            + (State.flyRec.chrome or 0)
+            + (State.transportRec.chrome or 0)
         strip:ClearAllPoints()
         strip:SetPoint("BOTTOMLEFT", 1, 1 + lift)
         strip:SetPoint("BOTTOMRIGHT", -1, 1 + lift)
@@ -2472,6 +2752,7 @@ do
     State.nav.layout = function()
         local lift = (State.flight.chrome or 0)
             + (State.flyRec.chrome or 0)
+            + (State.transportRec.chrome or 0)
             + (State.hearthRec.chrome or 0)
         strip:ClearAllPoints()
         strip:SetPoint("BOTTOMLEFT", 1, 1 + lift)
@@ -2716,6 +2997,9 @@ do
             updateNavStrip()
             if updateFlyRecStrip then
                 updateFlyRecStrip()
+            end
+            if State.transportRec.update then
+                State.transportRec.update()
             end
             if updateHearthRecStrip then
                 updateHearthRecStrip()
@@ -3523,6 +3807,7 @@ do
     State.offStep.layout = function()
         local lift = (State.flight.chrome or 0)
             + (State.flyRec.chrome or 0)
+            + (State.transportRec.chrome or 0)
             + (State.hearthRec.chrome or 0)
             + (State.nav.chrome or 0)
             + (State.books.chrome or 0)
@@ -3757,6 +4042,7 @@ do
     State.corpse.layout = function()
         local lift = (State.flight.chrome or 0)
             + (State.flyRec.chrome or 0)
+            + (State.transportRec.chrome or 0)
             + (State.hearthRec.chrome or 0)
             + (State.nav.chrome or 0)
             + (State.books.chrome or 0)
@@ -4069,6 +4355,7 @@ do
     State.books.layout = function()
         local lift = (State.flight.chrome or 0)
             + (State.flyRec.chrome or 0)
+            + (State.transportRec.chrome or 0)
             + (State.hearthRec.chrome or 0)
             + (State.nav.chrome or 0)
         strip:ClearAllPoints()
@@ -4404,6 +4691,9 @@ local function styleTracker()
     end
     if State.flyRec.paint then
         State.flyRec.paint()
+    end
+    if State.transportRec.paint then
+        State.transportRec.paint()
     end
     if State.hearthRec.paint then
         State.hearthRec.paint()
@@ -7659,6 +7949,7 @@ local function scrollRange()
     local chrome = UI.TRACKER_CHROME
         + (State.flight.chrome or 0)
         + (State.flyRec.chrome or 0)
+        + (State.transportRec.chrome or 0)
         + (State.hearthRec.chrome or 0)
         + (State.nav.chrome or 0)
         + (State.books.chrome or 0)
@@ -7710,6 +8001,7 @@ local function applyTrackerBox(contentHeight, resetScroll)
     local chrome = UI.TRACKER_CHROME
         + (State.flight.chrome or 0)
         + (State.flyRec.chrome or 0)
+        + (State.transportRec.chrome or 0)
         + (State.hearthRec.chrome or 0)
         + (State.nav.chrome or 0)
         + (State.books.chrome or 0)
@@ -8266,6 +8558,7 @@ State.fitCollapsed = function()
     tracker:SetHeight(UI.HEADER_BOTTOM + 2
         + (State.flight.chrome or 0)
         + (State.flyRec.chrome or 0)
+        + (State.transportRec.chrome or 0)
         + (State.hearthRec.chrome or 0)
         + (State.nav.chrome or 0)
         + (State.books.chrome or 0)
@@ -8973,6 +9266,9 @@ ns.OnTravelRouteReady = function(route, dest, step, stepIndex)
     if updateFlyRecStrip then
         updateFlyRecStrip()
     end
+    if State.transportRec.update then
+        State.transportRec.update()
+    end
     if updateHearthRecStrip then
         updateHearthRecStrip()
     end
@@ -9123,9 +9419,12 @@ State.refreshTracker = function(force)
     if State.applyGuideCollapse then
         State.applyGuideCollapse()
     end
-    -- Paint cached fly/hearth-rec only; BestPath runs on step load / zone change.
+    -- Paint cached fly/boat/hearth-rec only; BestPath runs on step load / zone change.
     if updateFlyRecStrip then
         updateFlyRecStrip()
+    end
+    if State.transportRec.update then
+        State.transportRec.update()
     end
     if updateHearthRecStrip then
         updateHearthRecStrip()
@@ -9887,6 +10186,9 @@ State.trackerOnUpdate = function(self, delta)
     if State.stripElapsed >= UI.STRIP_UPDATE_SECONDS then
         State.stripElapsed = 0
         State.timed("flyRec", updateFlyRecStrip)
+        if State.transportRec.update then
+            State.timed("transportRec", State.transportRec.update)
+        end
         if updateHearthRecStrip then
             State.timed("hearthRec", updateHearthRecStrip)
         end
@@ -9985,6 +10287,11 @@ tracker:SetScript("OnHide", function()
     end
     State.flyRec.chrome = 0
     State.flyRec.route = nil
+    if State.transportRec.strip then
+        State.transportRec.strip:Hide()
+    end
+    State.transportRec.chrome = 0
+    State.transportRec.route = nil
     if State.hearthRec.strip then
         State.hearthRec.strip:Hide()
     end

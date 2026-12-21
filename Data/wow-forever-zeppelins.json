@@ -1,0 +1,97 @@
+[
+    {
+      "id": "orgrimmar_undercity",
+      "type": "zeppelin",
+      "faction": "horde",
+      "bidirectional": true,
+      "foreverExclusive": false,
+      "start": {
+        "name": "Orgrimmar Zeppelin Tower",
+        "zone": "Durotar",
+        "x": 51.0,
+        "y": 13.9
+      },
+      "end": {
+        "name": "Undercity Zeppelin Tower",
+        "zone": "Tirisfal Glades",
+        "x": 60.6,
+        "y": 58.9
+      }
+    },
+    {
+      "id": "orgrimmar_gromgol",
+      "type": "zeppelin",
+      "faction": "horde",
+      "bidirectional": true,
+      "foreverExclusive": false,
+      "start": {
+        "name": "Orgrimmar Zeppelin Tower",
+        "zone": "Durotar",
+        "x": 50.5,
+        "y": 12.7
+      },
+      "end": {
+        "name": "Grom'gol Base Camp",
+        "zone": "Stranglethorn Vale",
+        "x": 31.2,
+        "y": 30.4
+      }
+    },
+    {
+      "id": "undercity_gromgol",
+      "type": "zeppelin",
+      "faction": "horde",
+      "bidirectional": true,
+      "foreverExclusive": false,
+      "start": {
+        "name": "Undercity Zeppelin Tower",
+        "zone": "Tirisfal Glades",
+        "x": 61.9,
+        "y": 58.9
+      },
+      "end": {
+        "name": "Grom'gol Base Camp",
+        "zone": "Stranglethorn Vale",
+        "x": 31.5,
+        "y": 29.1
+      }
+    },
+    {
+      "id": "skywatcher_valanaar",
+      "type": "zeppelin",
+      "faction": "horde",
+      "bidirectional": true,
+      "foreverExclusive": true,
+      "start": {
+        "name": "Skywatcher Plateau",
+        "zone": "Mulgore",
+        "x": 34.3,
+        "y": 26.1
+      },
+      "end": {
+        "name": "Valanaar",
+        "zone": "Zephras Isle",
+        "x": 57.7,
+        "y": 81.0
+      }
+    },
+    {
+      "id": "dalaran_valanaar",
+      "type": "airship",
+      "faction": "alliance",
+      "bidirectional": true,
+      "foreverExclusive": true,
+      "start": {
+        "name": "Dalaran",
+        "zone": "Alterac Mountains",
+        "x": 12.8,
+        "y": 51.2
+      },
+      "end": {
+        "name": "Valanaar",
+        "zone": "Zephras Isle",
+        "x": 65.8,
+        "y": 83.8
+      }
+    }
+  ]

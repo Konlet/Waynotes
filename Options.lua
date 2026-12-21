@@ -1105,7 +1105,7 @@ local function build(parent)
     placeCheck(flightTimer, body, y)
     y = y - 30
 
-    local flightRecommend = createCheck(body, "Flight path recommendations", "When a travel destination is far enough that flying saves ground distance, shows a closable tip at the bottom of the guide. Click it to navigate to the departure flight master, or right-click to dismiss.", "showFlightRecommend")
+    local flightRecommend = createCheck(body, "Flight path recommendations", "When a travel destination is far enough that flying saves ground distance, shows a closable tip at the bottom of the guide. Never recommends flying to another continent. Click it to navigate to the departure flight master, or right-click to dismiss.", "showFlightRecommend")
     placeCheck(flightRecommend, body, y)
     y = y - 36
 
@@ -1114,6 +1114,16 @@ local function build(parent)
         return ns.db and ns.db.showFlightRecommend
     end, flyYardRange)
     placeIn(flyMin, body, y)
+    y = y - 52
+
+    local transportRecommend = createCheck(body, "Boat and zeppelin recommendations", "When a ship or zeppelin would save ground travel, or is required to reach another continent, shows a closable tip at the bottom of the guide. Click it to navigate to the boarding dock, or right-click to dismiss. Uses Forever boat and zeppelin dock data.", "showTransportRecommend")
+    placeCheck(transportRecommend, body, y)
+    y = y - 36
+
+    local boatMin = createSlider(body, "Boat or zeppelin savings", "Minimum ground distance a boat or zeppelin must save before the tip shows on the same continent. Cross-continent routes always tip. Default 500 yards.", "transportRecommendMinYards", function()
+        return ns.db and ns.db.showTransportRecommend ~= false
+    end, flyYardRange)
+    placeIn(boatMin, body, y)
     y = y - 52
 
     local trainReminders = createCheck(body, "Train spell reminders", "When you are missing class spells you can train now, shows a notice just outside the top-right of the guide. Click it to navigate to your nearest class trainer, or right-click (or the x) to dismiss. Uses What's Training when installed.", "showTrainReminders")

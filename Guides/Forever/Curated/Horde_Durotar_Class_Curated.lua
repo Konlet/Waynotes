@@ -25,7 +25,9 @@ ns.RegisterGuide({
             y = 69.0,
         },
         {
-            text = "Talk to [FRIENDLY]Nartok[/]. Train [SKILL]Immolate[/].",
+            text = "Train your level 1 abilities from [FRIENDLY]Nartok[/].",
+            when = "train",
+            level = 1,
             map = 1411,
             x = 40.7,
             y = 68.5,

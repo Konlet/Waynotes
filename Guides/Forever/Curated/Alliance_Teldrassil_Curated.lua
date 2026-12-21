@@ -73,7 +73,7 @@ ns.RegisterGuide({
         },
         {
             classes = { "Warrior" },
-            text = "Talk to [FRIENDLY]Alyissia[/]. Turn in [QUEST]Simple Sigil[/]. Train [SKILL]Battle Shout[/].",
+            text = "Talk to [FRIENDLY]Alyissia[/]. Turn in [QUEST]Simple Sigil[/].",
             map = 1438,
             x = 59.6,
             y = 38.4,
@@ -84,8 +84,17 @@ ns.RegisterGuide({
             }
         },
         {
+            classes = { "Warrior" },
+            text = "Train your level 2 abilities from [FRIENDLY]Alyissia[/].",
+            when = "train",
+            level = 2,
+            map = 1438,
+            x = 59.6,
+            y = 38.4,
+        },
+        {
             classes = { "Hunter" },
-            text = "Talk to [FRIENDLY]Ayanna Everstride[/]. Turn in [QUEST]Etched Sigil[/]. Train Skills.",
+            text = "Talk to [FRIENDLY]Ayanna Everstride[/]. Turn in [QUEST]Etched Sigil[/].",
             map = 1438,
             x = 58.7,
             y = 40.6,
@@ -96,8 +105,17 @@ ns.RegisterGuide({
             }
         },
         {
+            classes = { "Hunter" },
+            text = "Train your level 2 abilities from [FRIENDLY]Ayanna Everstride[/].",
+            when = "train",
+            level = 2,
+            map = 1438,
+            x = 58.7,
+            y = 40.6,
+        },
+        {
             classes = { "Rogue" },
-            text = "Talk to [FRIENDLY]Frahun Shadewhisper[/] downstairs. Turn in [QUEST]Encrypted Sigil[/]. Train [SKILL]Stealth[/].",
+            text = "Talk to [FRIENDLY]Frahun Shadewhisper[/] downstairs. Turn in [QUEST]Encrypted Sigil[/].",
             map = 1438,
             x = 59.6,
             y = 38.7,
@@ -108,8 +126,17 @@ ns.RegisterGuide({
             }
         },
         {
+            classes = { "Rogue" },
+            text = "Train your level 2 abilities from [FRIENDLY]Frahun Shadewhisper[/] downstairs.",
+            when = "train",
+            level = 2,
+            map = 1438,
+            x = 59.6,
+            y = 38.7,
+        },
+        {
             classes = { "Priest" },
-            text = "Talk to [FRIENDLY]Shanda[/] upstairs. Turn in [QUEST]Hallowed Sigil[/]. Train Spells.",
+            text = "Talk to [FRIENDLY]Shanda[/] upstairs. Turn in [QUEST]Hallowed Sigil[/].",
             map = 1438,
             x = 59.2,
             y = 40.4,
@@ -120,8 +147,17 @@ ns.RegisterGuide({
             }
         },
         {
+            classes = { "Priest" },
+            text = "Train your level 2 abilities from [FRIENDLY]Shanda[/] upstairs.",
+            when = "train",
+            level = 2,
+            map = 1438,
+            x = 59.2,
+            y = 40.4,
+        },
+        {
             classes = { "Druid" },
-            text = "Talk to [FRIENDLY]Mardant Strongoak[/]. Turn in [QUEST]Verdant Sigil[/]. Train Spells.",
+            text = "Talk to [FRIENDLY]Mardant Strongoak[/]. Turn in [QUEST]Verdant Sigil[/].",
             map = 1438,
             x = 58.6,
             y = 40.1,
@@ -130,6 +166,15 @@ ns.RegisterGuide({
             details = {
                 "Climb around the tree to reach him.",
             }
+        },
+        {
+            classes = { "Druid" },
+            text = "Train your level 2 abilities from [FRIENDLY]Mardant Strongoak[/].",
+            when = "train",
+            level = 2,
+            map = 1438,
+            x = 58.6,
+            y = 40.1,
         },
         {
             text = "Talk to [FRIENDLY]Tarindrella[/]. Turn in [QUEST]The Woodland Protector[/]. Accept [QUEST]The Woodland Protector[/] and [QUEST]Nature's Call[/].",
